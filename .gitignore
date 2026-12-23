@@ -1,0 +1,7 @@
+# Real chats must never be committed.
+*.zip
+_chat.txt
+WhatsApp Chat*
+chat-recap*.json
+
+node_modules/
