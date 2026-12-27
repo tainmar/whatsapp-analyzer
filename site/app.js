@@ -126,7 +126,12 @@ function setup(chat) {
   $('setup').replaceChildren(form); show('setup'); form.querySelector('h1').focus({ preventScroll: true });
 }
 
-const complain = text => { show('home'); $('problem').textContent = text; $('problem').hidden = false; };
+const complain = (text, before = $('drop')) => { show('home'); before.before($('problem')); $('problem').textContent = text; $('problem').hidden = false; $('problem').scrollIntoView({ block: 'center' }); };
+
+// The steps on the first screen: show only what fits the choices made.
+const steps = $('steps'), picked = () => { const on = new Set(new FormData(steps).values()); for (const e of steps.querySelectorAll('[data-for]')) e.hidden = !on.has(e.dataset.for); };
+if (/Android/.test(navigator.userAgent)) steps.elements.phone.value = 'android';
+steps.onchange = picked; steps.onsubmit = e => e.preventDefault(); picked();
 async function open(file) {
   if (!file) return;
   $('problem').hidden = true; $('drop').classList.add('busy');
@@ -148,7 +153,7 @@ addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('
 async function fromHash() {
   const packed = /^#r=([\w-]+)$/.exec(location.hash)?.[1];
   if (!packed) return;
-  try { play(await fromLink(packed), { shared: true }); } catch { complain('This recap link is incomplete. Ask for it again.'); }
+  try { play(await fromLink(packed), { shared: true }); } catch { complain('This recap link is incomplete. Ask for it again.', steps); }
 }
 addEventListener('hashchange', fromHash);
 fromHash();

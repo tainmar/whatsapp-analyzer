@@ -95,6 +95,17 @@ Object.assign(tests, {
     const many = { title: 'Big', hasReactions: false, people: [...Array(200)].map((_, i) => 'Person ' + i), messages: [...Array(200)].flatMap((_, i) => [...Array(i < 5 ? 60 : 3)].map((_, k) => ({ t: 1767300000 + k * 60 + i, by: i, kind: 'text', text: 'hi' }))) };
     const big = makeRecap(many, many.people); assert.equal(big.n, 200); assert(big.p.length <= 30, `${big.p.length} names for 200 people`); checked(JSON.parse(JSON.stringify(big)));
   },
+  async 'guides people to the right export, always with a recommended choice'() {
+    const v = await visit({ viewport: { width: 320, height: 640 } }), seen = async () => (await v.page.locator('#steps').innerText()).replace(/\s+/g, ' '), pick = name => v.page.getByRole('radio', { name }).check();
+    assert(await v.page.getByRole('radio', { name: /The essentials.*Recommended/ }).isChecked()); let t = await seen(); assert(/tap its name.*Export chat.*Without media Recommended.*Save to Files/.test(t), t); assert(!/⋮|Read this browser/.test(t), t);
+    await pick('Android'); t = await seen(); assert(/⋮.*Export chat.*Without media Recommended.*Drive/.test(t), t); assert(!/Save to Files/.test(t)); assert((await v.wide()) <= 0);
+    await pick(/Reactions too/); assert(await v.page.getByRole('radio', { name: /What Chrome already has.*Recommended/ }).isChecked()); t = await seen(); assert(/could restrict your account.*Include message text on Recommended.*Read this browser.*Save file/.test(t), t); assert(!/Get older messages|Without media/.test(t), t); assert((await v.wide()) <= 0);
+    await pick(/Older messages too/); assert(/Read this browser.*Get older messages from my phone.*Save file/.test(await seen()));
+    await pick(/The essentials/); assert(/⋮/.test(await seen()), 'it remembers the phone while the page is open');
+    await v.page.getByRole('link', { name: 'I already have my file' }).click(); assert(await v.page.locator('#drop').evaluate(e => e.getBoundingClientRect().top < innerHeight)); assert.deepEqual(v.errors, []); await v.ctx.close();
+    const a = await visit({ userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/140 Mobile' }); assert(await a.page.getByRole('radio', { name: 'Android' }).isChecked()); await a.page.locator('#file').setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('nope') });
+    await a.page.getByText('does not look like').waitFor(); assert(await a.page.locator('#problem').evaluate(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'the problem is in view'); await a.ctx.close();
+  },
   async 'plays from upload to a shared link, sending nothing'() {
     const c = exampleChat(), p2 = n => String(n).padStart(2, '0'), long = 'Bartholomew-Alexander Featherstonehaugh the Third of Lake House';
     const txt = c.messages.map(m => { const d = new Date(m.t * 1000); return `[${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}] ${c.people[m.by].replace('Bilal', long)}: ${m.kind === 'image' ? '\u200eimage omitted' : m.text}`; }).join('\r\n');
