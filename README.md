@@ -1,5 +1,7 @@
 # whatsapp-analyzer
 
+**Use it here: https://whatswrapped.procrastination.land**
+
 A website that turns a WhatsApp group into a guessing game: who talks the most, who is up after midnight, who laughs at everything. Guess first, then see the answer, then send the group a link.
 
 ## How it works
