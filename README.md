@@ -8,16 +8,32 @@ A website that turns a WhatsApp group into a guessing game: who talks the most, 
 2. They check the names, which come from their phone's contacts, and pick a year or everything.
 3. They play, then share a link. Everyone else opens it on their phone, with no export needed.
 
-The link itself carries the recap, after the `#`, which browsers don't send to servers. It holds names, scores and emojis, never message text. There is no database.
+The link itself carries the recap, after the `#`, which browsers don't send to servers. It holds the group's name, people's names, scores, emojis and a few dates, never message text. There is no database.
 
 ## Files it reads
 
 - **WhatsApp's own "Export chat"**, from iPhone or Android, with or without media. No reactions.
 - **`chat-recap.json`** from [full-chat-export](https://github.com/tainmar/full-chat-export), our experimental Chrome extension. Adds reactions and who replies to whom.
 
-## Privacy
+## Is it safe?
 
-`Caddyfile` sends the rule `connect-src 'none'`, so the browser blocks the page from sending data. Keep it that way: no analytics, no outside fonts or scripts.
+**Your chat stays on your device.** The page reads the file in your browser. It has no account, no database, no cookies, no analytics and no outside scripts. Don't take our word for it:
+
+- Open the page, turn off your internet connection, then add your export. It still works.
+- `Caddyfile` sends the rule `connect-src 'none'`, so the browser itself blocks the page from sending data in the background.
+- Compare the live site with this code: `for f in index.html app.js read.js recap.js example.js style.css; do curl -s "$SITE/$f" | cmp - "site/$f" && echo "same: $f"; done`, with `SITE` set to the address you want to check.
+
+**What to be careful with**
+
+- A shared link holds the group's name, people's names, their scores and emojis, and a few dates, never messages. Anyone who has it can open it, and it can't be withdrawn.
+- An export holds the messages of everyone in the group. Tell them before you share a recap, and clear the name of anyone who wants to be left out.
+- The Chrome extension reads WhatsApp Web in a way WhatsApp doesn't support. That may break its terms, and WhatsApp could restrict your account. The normal export doesn't need it.
+- The site never asks for a phone number, a login code or a QR scan. A page that does is a fake.
+- Like any website, the host can see that your device opened the page. It can't see the chat or what is in a shared link.
+
+Found a problem? Open an issue, but never attach a real chat.
+
+**If you change the code:** keep `connect-src 'none'`, and add no analytics, outside fonts or scripts.
 
 ## Files
 

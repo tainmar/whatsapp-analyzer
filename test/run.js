@@ -93,6 +93,13 @@ Object.assign(tests, {
     const w = await visit({}, link); await w.page.getByRole('heading', { name: 'Lake' }).waitFor(); const s = await w.playOn(p => p.getByRole('button', { name: 'Just show me' }).click()); assert.equal(s.asks, asks);
     await w.page.getByText('You got 0 of').waitFor(); assert(w.asked.every(u => !u.includes('#') && !u.includes('r='))); assert.deepEqual(w.errors, []); await v.ctx.close(); await w.ctx.close();
   },
+  async 'keeps the promises on the page: works with the internet off, stores nothing'() {
+    const v = await visit(); await v.page.getByRole('link', { name: 'Is this safe?' }).click(); await v.page.getByRole('heading', { name: 'Is this safe?' }).waitFor(); assert((await v.wide()) <= 0);
+    await v.ctx.setOffline(true); assert.equal(await v.page.evaluate(() => navigator.onLine), false); const before = v.asked.length;
+    await v.page.locator('#file').setInputFiles({ name: 'WhatsApp Chat - Lake.zip', mimeType: 'application/zip', buffer: zip([['_chat.txt', iphone]]) }); await v.page.getByText('5 messages from 2 people').waitFor();
+    await v.press('Start'); await v.playOn(p => p.locator('.choices button').first().click()); await v.press('Share with the group'); await v.page.getByText('Link copied').waitFor();
+    assert.equal(v.asked.length, before, 'nothing was requested'); assert.deepEqual(v.errors, []); assert.deepEqual(await v.ctx.cookies(), []); assert.equal(await v.page.evaluate(async () => localStorage.length + sessionStorage.length + (await indexedDB.databases()).length), 0); await v.ctx.close();
+  },
   async 'the browser blocks the page from sending data'() {
     const v = await visit(); assert.equal(await v.page.evaluate(() => fetch('/').then(() => 'sent', () => 'blocked')), 'blocked'); assert.equal(await v.page.evaluate(() => new Promise(r => { const i = new Image(); i.onload = () => r('sent'); i.onerror = () => r('blocked'); i.src = 'https://example.com/a.png'; })), 'blocked'); await v.ctx.close();
   },
