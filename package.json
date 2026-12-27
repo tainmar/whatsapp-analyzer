@@ -1,1 +1,6 @@
-{ "private": true, "type": "module", "scripts": { "test": "node test/run.js" } }
+{
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node test/run.js" },
+  "devDependencies": { "playwright": "1.63.0" }
+}

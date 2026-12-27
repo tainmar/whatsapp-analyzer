@@ -51,7 +51,7 @@ Railway serves the `site` folder as a static website, with nothing to build and 
 
 ## Test and run
 
-`node test/run.js` runs the tests. It needs Playwright with Chromium.
+GitHub runs the tests when a pull request is marked as ready, and again on each change to it. To run them yourself: `npm ci`, `npx playwright install chromium`, then `npm test`.
 
 `python3 -m http.server -d site` shows the page on your computer.
 
