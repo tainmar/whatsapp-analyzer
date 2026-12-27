@@ -37,13 +37,34 @@
       <h2>Is this safe?</h2>
       <dl>
         <dt>Check it yourself</dt><dd>With this page open, turn off Wi-Fi and mobile data, then add your export. It still works, because your chat never leaves your device. This site is only files, with no server of ours to receive anything. The <a href="https://github.com/tainmar/whatsapp-analyzer" rel="noopener">code is public</a>.</dd>
+        <dt>Ask your AI to check it</dt><dd>Copy this message and send it to your AI agent. It asks the agent to read our code and look for anything that stores or sends your data. An AI can miss things, so treat its answer as a second opinion.
+          <button id="copy" class="copy" type="button">Copy the message</button> <span id="copied" role="status"></span>
+          <details id="message"><summary>Read the message</summary><p id="audit">Please audit this website and Chrome extension before I use them with my private WhatsApp chats. Don't rely on what they claim: read the code.
+
+Website: https://whatswrapped.procrastination.land
+Website code: https://github.com/tainmar/whatsapp-analyzer (folder "site")
+Extension code: https://github.com/tainmar/full-chat-export (folder "extension")
+
+Answer these questions:
+1. Can my chat, people's names or the results leave my device, be stored, or be used for anything else? Look at network requests, outside scripts, images, forms, page navigation, service workers, cookies and browser storage.
+2. What exactly does a shared link contain, and who can read it?
+3. Do the files on the live website match the public code on the main branch? Does it send a Content-Security-Policy with connect-src 'none'?
+4. What does the extension read in WhatsApp Web, which permissions does it have, and does it contact anyone other than WhatsApp?
+5. Does either one do anything it doesn't tell me about?
+
+For each problem, give the file and line. Say clearly what you could not check. Finish with a verdict in plain words: safe to use, use with care, or don't use.
+
+Work only from the public code and the live website. Don't ask me for my chat, and don't put any real chat into a tool.</p></details></dd>
         <dt>What a shared link shows</dt><dd>The group’s name, people’s names, their scores and emojis, and a few dates. Never messages. Anyone who has the link can open it, and you can’t take it back.</dd>
         <dt>Your friends</dt><dd>An export holds everyone’s messages. Tell the group first, and clear the name of anyone who wants to be left out.</dd>
         <dt>The Chrome extension</dt><dd>It reads WhatsApp Web in a way WhatsApp doesn’t support. That may break its terms, and WhatsApp could restrict your account. If that worries you, use the normal export.</dd>
         <dt>Fakes</dt><dd>We never ask for your phone number, a login code or a QR scan. A page that does is not ours.</dd>
       </dl>
     </div>
-    <footer>Not affiliated with WhatsApp or Meta.</footer>
+    <footer>
+      <nav aria-label="Source code"><a href="https://github.com/tainmar/whatsapp-analyzer" rel="noopener">Website code</a> <a href="https://github.com/tainmar/full-chat-export" rel="noopener">Extension code</a></nav>
+      <p>Not affiliated with WhatsApp or Meta.</p>
+    </footer>
   </section>
   <section id="setup" hidden></section>
   <section id="deck" hidden aria-live="polite"></section>

@@ -131,6 +131,12 @@ async function open(file) {
   $('drop').classList.remove('busy'); $('file').value = '';
 }
 $('file').onchange = e => open(e.target.files[0]);
+$('copy').onclick = async () => {
+  const text = $('audit').textContent;
+  try { await navigator.clipboard.writeText(text); $('copied').textContent = 'Copied. Paste it to your AI agent.'; } catch {
+    $('message').open = true; getSelection().selectAllChildren($('audit')); $('copied').textContent = 'Select the message below and copy it.';
+  }
+};
 $('example').onclick = () => { const c = exampleChat(); play(makeRecap(c, c.people), { shared: false }); };
 addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); });
 addEventListener('dragleave', () => $('drop').classList.remove('over'));
