@@ -5,7 +5,7 @@ A website that turns a WhatsApp group into a guessing game: who talks the most, 
 ## How it works
 
 1. Someone adds the group's export. It is read in their browser and never uploaded.
-2. They check the names, which come from their phone's contacts, and pick a year or everything.
+2. They check the names, which come from their phone's contacts, and pick a year or everything. Phone numbers are hidden, and anyone with one or two messages is left out until you add them, because it can be a WhatsApp notice instead of a person.
 3. They play, then share a link. Everyone else opens it on their phone, with no export needed.
 
 The link itself carries the recap, after the `#`, which browsers don't send to servers. It holds the group's name, people's names, scores, emojis and a few dates, never message text. There is no database and no server of ours.

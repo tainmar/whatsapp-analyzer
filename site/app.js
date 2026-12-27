@@ -1,5 +1,5 @@
 import { readFile } from './read.js';
-import { makeRecap, toLink, fromLink, years } from './recap.js';
+import { makeRecap, toLink, fromLink, suggestNames, suggestTitle, years } from './recap.js';
 import { exampleChat } from './example.js';
 
 const $ = id => document.getElementById(id);
@@ -44,7 +44,7 @@ function cardsFor(r) {
       show: () => [heading(best.length > 1 ? `It’s a tie: ${best.map(name).join(', ')}` : headline(name(best[0]))), rows(list.map(([i, v]) => [name(i), String(unit(v)), v / list[0][1]])), h('p', { className: 'note' }, how)] });
   };
   const faces = (title, list, note) => list && say(title, h('ol', { className: 'rows' }, list.map(([e, n]) => h('li', {}, h('b', { className: 'face' }, e), h('span', {}, count(n))))), h('p', { className: 'note' }, note));
-  say(r.y ? `${r.g} in ${r.y}` : r.g, h('div', { className: 'huge' }, count(r.total)), h('p', {}, `messages from ${many(r.p.length, 'person', 'people')}, between ${date(r.from)} and ${date(r.to)}.`), h('p', {}, 'Guess first. Then see who it really is.'));
+  say(r.y ? `${r.g} in ${r.y}` : r.g, h('div', { className: 'huge' }, count(r.total)), h('p', {}, `messages from ${many(r.n ?? r.p.length, 'person', 'people')}, between ${date(r.from)} and ${date(r.to)}.`), h('p', {}, 'Guess first. Then see who it really is.'));
   guess('talk');
   const peak = r.hours.indexOf(Math.max(...r.hours));
   say(`Things peak around ${hour(peak)}`, h('div', { className: 'hours', role: 'img', ariaLabel: `Messages by hour of the day. Busiest at ${hour(peak)}.` }, r.hours.map((n, i) => { const b = h('i', { className: i === peak ? 'top' : '' }); b.style.height = `${100 * n / r.hours[peak]}%`; return b; })), h('div', { className: 'axis', ariaHidden: 'true' }, [0, 6, 12, 18].map(i => h('span', {}, hour(i)))), h('p', { className: 'note' }, 'Messages by hour of the day'));
@@ -108,18 +108,21 @@ function setup(chat) {
   const ys = years(chat), per = chat.people.map((_, i) => chat.messages.filter(m => m.by === i).length), order = per.map((_, i) => i).sort((a, b) => per[b] - per[a]);
   const latest = ys.length > 1 && chat.messages.filter(m => new Date(m.t * 1000).getFullYear() === ys[0]).length >= 300 ? ys[0] : '';
   const chip = (value, label) => h('label', {}, h('input', { type: 'radio', name: 'year', value, checked: value === latest }), h('span', {}, label));
-  const inputs = chat.people.map(n => h('input', { value: n.slice(0, 60), maxLength: 60, ariaLabel: `Name shown for ${n}`, autocomplete: 'off' }));
+  const first = suggestNames(chat), hint = i => first[i] === chat.people[i].slice(0, 60) ? '' : first[i] ? `${chat.people[i]} (the number stays hidden)` : `Left out: “${chat.people[i].slice(0, 60)}”. Type a name to include it.`;
+  const group = h('input', { value: suggestTitle(chat), maxLength: 100, ariaLabel: 'Group name', autocomplete: 'off' });
+  const inputs = chat.people.map((n, i) => h('input', { value: first[i], maxLength: 60, ariaLabel: `Name shown for ${n}`, autocomplete: 'off' }));
   const problem = h('p', { className: 'problem', role: 'alert', hidden: true });
   const form = h('form', { onsubmit: e => {
     e.preventDefault();
-    const recap = makeRecap({ ...chat, title: chat.title.slice(0, 100) }, inputs.map(i => i.value), Number(new FormData(form).get('year')) || null);
+    const recap = makeRecap({ ...chat, title: group.value.trim() || 'Our group' }, inputs.map(i => i.value), Number(new FormData(form).get('year')) || null);
     problem.hidden = Boolean(recap);
     if (recap) play(recap, { shared: false }); else problem.textContent = 'Nobody is left. Keep at least one name.';
   } });
   form.className = 'form'; form.style.display = 'grid'; form.style.gap = '2rem';
   form.append(h('h1', { tabIndex: -1 }, chat.title), h('p', { className: 'lead' }, `${many(chat.messages.length, 'message')} from ${many(chat.people.length, 'person', 'people')}.${chat.hasReactions ? '' : ' No reactions in this file, so those cards are left out.'}`));
   if (ys.length > 1) form.append(h('fieldset', {}, h('legend', {}, 'Which period?'), h('div', { className: 'chips' }, chip('', 'Everything'), ys.map(y => chip(y, String(y))))));
-  form.append(h('fieldset', {}, h('legend', {}, 'Check the names'), h('p', {}, 'These come from your phone’s contacts, and your friends will see them. Clear a name to leave that person out. Give two entries the same name to merge them.'), h('ul', { className: 'people' }, order.map(i => h('li', {}, h('label', {}, inputs[i], h('span', {}, count(per[i]))))))), problem, h('button', { className: 'go' }, 'Start'));
+  form.append(h('fieldset', {}, h('legend', {}, 'Group name'), h('div', { className: 'people' }, h('label', {}, group))));
+  form.append(h('fieldset', {}, h('legend', {}, 'Check the names'), h('p', {}, 'These come from your phone’s contacts, and your friends will see them. Clear a name to leave that person out. Give two entries the same name to merge them.'), h('ul', { className: 'people' }, order.map(i => h('li', {}, h('label', {}, inputs[i], h('span', {}, count(per[i])), hint(i) && h('small', {}, hint(i))))))), problem, h('button', { className: 'go' }, 'Start'));
   $('setup').replaceChildren(form); show('setup'); form.querySelector('h1').focus({ preventScroll: true });
 }
 

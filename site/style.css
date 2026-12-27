@@ -50,6 +50,7 @@ legend { padding: 0; font-size: 1.35rem; font-weight: 700; letter-spacing: -.025
 .people { display: grid; gap: .5rem; margin: .75rem 0 0; padding: 0; list-style: none; }
 .people label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .75rem; }
 .people input { width: 100%; min-width: 0; min-height: 44px; padding: 0 .9rem; border: 2px solid var(--ink); border-radius: .9rem; background: #fff; }
+.people small { grid-column: 1 / -1; color: var(--soft); overflow-wrap: anywhere; }
 .people span { color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .go { min-height: 56px; padding: 0 1.75rem; border: 2px solid var(--ink); border-radius: 2rem; background: var(--ink); color: var(--paper); font-weight: 700; font-size: 1.15rem; }
 
