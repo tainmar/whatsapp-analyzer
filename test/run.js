@@ -67,14 +67,14 @@ const tests = {
   },
 };
 
-// The page, served with the exact security headers from the Caddyfile.
-const headers = Object.fromEntries([...readFileSync(new URL('../Caddyfile', import.meta.url), 'utf8').matchAll(/^\t\t([A-Z][\w-]+) "([^"]+)"$/gm)].map(m => [m[1], m[2]]));
+// The page, served as plain files with the exact headers from site/_headers. /bare/ serves it without them.
+const headers = Object.fromEntries([...readFileSync(new URL('_headers', SITE), 'utf8').matchAll(/^  ([A-Z][\w-]+): (.+)$/gm)].map(m => [m[1], m[2]]));
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' };
-const server = createServer((q, s) => { const f = q.url.split('?')[0].slice(1) || 'index.html', u = new URL(f, SITE); if (!u.href.startsWith(SITE.href) || !existsSync(u)) { s.writeHead(404).end(); return; } s.writeHead(200, { ...headers, 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }).end(readFileSync(u)); });
+const server = createServer((q, s) => { const bare = q.url.startsWith('/bare/'), f = q.url.split('?')[0].slice(bare ? 6 : 1) || 'index.html', u = new URL(f, SITE); if (!u.href.startsWith(SITE.href) || !existsSync(u)) { s.writeHead(404).end(); return; } s.writeHead(200, { ...(bare ? {} : headers), 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }).end(readFileSync(u)); });
 await new Promise(r => server.listen(0, r));
 const URL0 = `http://localhost:${server.address().port}/`, browser = await chromium.launch();
 const visit = async (options = {}, url = URL0) => {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['clipboard-read', 'clipboard-write'], ...options }), page = await ctx.newPage(), errors = [], asked = [];
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['clipboard-read', 'clipboard-write'], ...options }), page = await ctx.newPage(), errors = [], asked = []; page.setDefaultTimeout(8000);
   page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.type() === 'error' && errors.push(m.text())); page.on('request', r => asked.push(r.url())); await page.goto(url);
   const press = name => page.getByRole('button', { name, exact: true }).click(), wide = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   const playOn = async choose => { let n = 0, asks = 0; while (!await page.getByRole('button', { name: 'Play again' }).count()) { if (await page.locator('.choices').count()) { asks++; await choose(page); } assert((await wide()) <= 0, 'no sideways scroll on card ' + n); await press('Next'); assert(++n < 60); } return { n, asks }; };
@@ -100,8 +100,13 @@ Object.assign(tests, {
     await v.press('Start'); await v.playOn(p => p.locator('.choices button').first().click()); await v.press('Share with the group'); await v.page.getByText('Link copied').waitFor();
     assert.equal(v.asked.length, before, 'nothing was requested'); assert.deepEqual(v.errors, []); assert.deepEqual(await v.ctx.cookies(), []); assert.equal(await v.page.evaluate(async () => localStorage.length + sessionStorage.length + (await indexedDB.databases()).length), 0); await v.ctx.close();
   },
-  async 'the browser blocks the page from sending data'() {
-    const v = await visit(); assert.equal(await v.page.evaluate(() => fetch('/').then(() => 'sent', () => 'blocked')), 'blocked'); assert.equal(await v.page.evaluate(() => new Promise(r => { const i = new Image(); i.onload = () => r('sent'); i.onerror = () => r('blocked'); i.src = 'https://example.com/a.png'; })), 'blocked'); await v.ctx.close();
+  async 'the browser blocks the page from sending data, with or without the host’s headers'() {
+    assert(headers['Content-Security-Policy'].includes("connect-src 'none'"));
+    for (const url of [URL0, URL0 + 'bare/']) {
+      const v = await visit({}, url); await v.page.getByRole('heading', { name: 'How well do you know your group?' }).waitFor(); assert.deepEqual(v.errors, []);
+      const tries = await v.page.evaluate(async () => { const no = () => 'blocked', yes = () => 'sent'; return [await fetch('/').then(yes, no), await fetch('https://example.com/', { mode: 'no-cors' }).then(yes, no), await new Promise(r => { const i = new Image(); i.onload = () => r('sent'); i.onerror = () => r('blocked'); i.src = 'https://example.com/a.png'; }), await new Promise(r => { try { const w = new WebSocket('wss://example.com'); w.onopen = () => r('sent'); w.onerror = () => r('blocked'); } catch { r('blocked'); } })]; });
+      assert.deepEqual(tries, ['blocked', 'blocked', 'blocked', 'blocked'], url); assert(v.errors.filter(e => /Content Security Policy/.test(e)).length >= 4, 'blocked by the rule, not by chance'); await v.ctx.close();
+    }
   },
   async 'works with the keyboard, on small screens, and explains problems'() {
     const v = await visit({ viewport: { width: 320, height: 568 } }); await v.page.locator('#file').setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('nope') }); await v.page.getByRole('alert').filter({ hasText: 'does not look like' }).waitFor();
