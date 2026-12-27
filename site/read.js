@@ -1,0 +1,102 @@
+// Turns a file into one simple shape. Two kinds of file are understood:
+// WhatsApp's own "Export chat" (ZIP or TXT) and chat-recap.json from the full-chat-export extension.
+//
+// Result: { title, hasReactions, people: [name], messages: [{ t, by, kind, text, secs?, rx?: [[by, emoji]], re?: by }] }
+// kind: text | image | video | audio | sticker | gif | file | poll | place | contact | deleted
+
+const MARKS = /[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
+const LINE = /^\[?(\d{1,4})[./-](\d{1,2})[./-](\d{1,4}),?\s+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*([ap]\.?\s?m\.?)?\]?\s*(?:-\s+)?(.*)$/i;
+
+// WhatsApp writes these phrases in the phone's language (English, French, Spanish, German, Italian, Portuguese).
+const KINDS = [
+  ['deleted', /supprimé ce message|message a été supprimé|deleted this message|message was deleted|elimin(ó|aste) este mensaje|mensaje (fue )?eliminado|se eliminó este mensaje|nachricht (wurde )?gelöscht|messaggio (è stato )?eliminato|mensagem (foi )?apagada|apagou esta mensagem/i],
+  ['poll', /^(sondage|poll|encuesta|umfrage|sondaggio|enquete)\s*:/i],
+  ['place', /maps\.google\.com|google\.com\/maps|maps\.app\.goo/i],
+  ['gif', /\bgif\b/i],
+  ['image', /\b(images?|photos?|imagen|imagem|immagine|bild|foto)\b/i],
+  ['video', /\b(vid[eé]os?|vídeos?|video-?(notiz|nota|message))\b/i],
+  ['audio', /\b(audios?|ptt)\b/i],
+  ['sticker', /\b(stickers?|figurinha|adesivo)\b/i],
+  ['file', /\b(documents?|documentos?|dokument|documento)\b/i],
+  ['contact', /\.vcf\b|fiche contact|contact card|tarjeta de contacto|kontaktkarte|scheda contatto|cartão de contato/i],
+  ['image', /^<?\s*(médias?|media|multimedia|medien|mídia)\b/i],     // Android says only "media"
+];
+const kindOf = text => KINDS.find(([, r]) => r.test(text))?.[0] ?? null;
+
+// Read only the pieces we need, so an export with gigabytes of photos still works.
+async function chatTextFrom(file) {
+  const view = async (from, to) => new DataView(await file.slice(from, to).arrayBuffer());
+  const bytes = async (from, to) => new Uint8Array(await file.slice(from, to).arrayBuffer());
+  if (file.size < 22 || (await view(0, 4)).getUint32(0, true) !== 0x04034b50) return { text: await file.text(), name: file.name };
+  const tailFrom = Math.max(0, file.size - 65557), tail = await view(tailFrom, file.size);
+  let end = tail.byteLength - 22;
+  while (end >= 0 && tail.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw new Error('This ZIP looks incomplete. Export the chat again and retry.');
+  const from = tail.getUint32(end + 16, true), size = tail.getUint32(end + 12, true);
+  if (from === 0xffffffff) throw new Error('This export is too big. Export again and choose "Without media".');
+  const dir = await view(from, from + size), names = new Uint8Array(dir.buffer);
+  let best = null;
+  for (let p = 0; p + 46 <= dir.byteLength && dir.getUint32(p, true) === 0x02014b50;) {
+    const n = dir.getUint16(p + 28, true), name = new TextDecoder().decode(names.subarray(p + 46, p + 46 + n));
+    const entry = { name, method: dir.getUint16(p + 10, true), packed: dir.getUint32(p + 20, true), size: dir.getUint32(p + 24, true), at: dir.getUint32(p + 42, true) };
+    if (/\.(txt|json)$/i.test(name) && (!best || entry.size > best.size)) best = entry;
+    p += 46 + n + dir.getUint16(p + 30, true) + dir.getUint16(p + 32, true);
+  }
+  if (!best) throw new Error('There is no chat in this ZIP. Use the file from "Export chat".');
+  const head = await view(best.at, best.at + 30), start = best.at + 30 + head.getUint16(26, true) + head.getUint16(28, true);
+  const data = await bytes(start, start + best.packed);
+  const text = best.method === 0 ? new TextDecoder().decode(data) : await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+  return { text, name: best.name === '_chat.txt' ? file.name : best.name };
+}
+
+export function parseExport(raw, fileName = '') {
+  const rows = [];
+  for (const line of raw.split(/\r?\n/)) {
+    const m = LINE.exec(line.replace(MARKS, '').replace(/[\u00a0\u202f]/g, ' '));
+    if (m) rows.push({ a: +m[1], b: +m[2], c: +m[3], h: +m[4], mi: +m[5], s: +(m[6] ?? 0), half: m[7]?.[0].toLowerCase(), rest: m[8], marked: line.includes(': \u200e') });
+    else if (rows.length) rows.at(-1).rest += '\n' + line.replace(MARKS, '');
+  }
+  if (rows.length < 2) throw new Error('This does not look like a WhatsApp export.');
+  const yearFirst = rows.some(r => r.a > 31), monthFirst = !yearFirst && rows.some(r => r.b > 12);
+  const people = [], index = new Map(), messages = [], noticesBy = new Map();
+  for (const r of rows) {
+    const cut = r.rest.search(/:( |\n|$)/);
+    if (cut <= 0) continue;                                  // Android notices have no sender
+    const name = r.rest.slice(0, cut).replace(/^~\s*/, '').trim(), body = r.rest.slice(cut + 1).trim();
+    const bracketed = /^<[^<>]+>$/.test(body), short = body.length < 90;
+    const kind = r.marked || bracketed || (short && KINDS[0][1].test(body)) ? kindOf(body) : null;
+    if (r.marked && !kind) { noticesBy.set(name, (noticesBy.get(name) || 0) + 1); continue; }   // "X added Y"
+    if (!index.has(name)) { index.set(name, people.length); people.push(name); }
+    const [y, mo, d] = yearFirst ? [r.a, r.b, r.c] : monthFirst ? [r.c, r.a, r.b] : [r.c, r.b, r.a];
+    const h = r.half ? r.h % 12 + (r.half === 'p' ? 12 : 0) : r.h;
+    const text = kind && kind !== 'poll' ? '' : body.replace(/\s*<[^<>]*>$/, '');               // drops "<edited>"
+    messages.push({ t: new Date(y < 100 ? 2000 + y : y, mo - 1, d, h, r.mi, r.s).getTime() / 1000, by: index.get(name), kind: kind || 'text', text });
+  }
+  if (!messages.length) throw new Error('No messages found in this file.');
+  // On iPhone the group itself signs the first notices, and never writes a message.
+  const group = [...noticesBy].filter(([n]) => !index.has(n)).sort((a, b) => b[1] - a[1])[0]?.[0];
+  const fromFile = fileName.replace(/\.(zip|txt)$/i, '').replace(/^.*?whatsapp( chat)?( -| with| avec| con| mit| com)?\s+/i, '').replace(/_+/g, ' ').trim();
+  return { title: group || fromFile || 'Our group', hasReactions: false, people, messages: messages.sort((a, b) => a.t - b.t) };
+}
+
+const FROM_EXTENSION = { chat: 'text', image: 'image', video: 'video', ptt: 'audio', audio: 'audio', sticker: 'sticker', document: 'file', location: 'place', vcard: 'contact', multi_vcard: 'contact', poll_creation: 'poll', revoked: 'deleted' };
+
+export function parseRecapFile(data) {
+  if (!/^chat-recap-\d+$/.test(data?.format) || !Array.isArray(data.people) || !Array.isArray(data.messages)) throw new Error('This file is not from the full-chat-export extension.');
+  const index = new Map(data.people.map((p, i) => [p.id, i])), at = id => index.get(id);
+  const messages = data.messages.filter(m => m.type !== 'event' && index.has(m.by)).map(m => {
+    const out = { t: m.time, by: at(m.by), kind: FROM_EXTENSION[m.type] || (m.type === 'video' && m.gif ? 'gif' : 'text'), text: m.text || '' };
+    if (m.seconds) out.secs = m.seconds;
+    if (m.reactions?.length) out.rx = m.reactions.filter(r => index.has(r.by)).map(r => [at(r.by), r.emoji]);
+    if (index.has(m.replyToBy)) out.re = at(m.replyToBy);
+    return out;
+  });
+  if (!messages.length) throw new Error('This file has no messages in it.');
+  return { title: data.group || 'Our group', hasReactions: messages.some(m => m.rx), people: data.people.map(p => p.name), messages };
+}
+
+export async function readFile(file) {
+  const { text, name } = await chatTextFrom(file);
+  if (text.trimStart().startsWith('{')) { let data; try { data = JSON.parse(text); } catch { throw new Error('This file is damaged.'); } return parseRecapFile(data); }
+  return parseExport(text, name);
+}
