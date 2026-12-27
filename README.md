@@ -31,6 +31,8 @@ The link itself carries the recap, after the `#`, which browsers don't send to s
 - The site never asks for a phone number, a login code or a QR scan. A page that does is a fake.
 - The site is hosted by Railway as plain files. Like any website, the host can see that your device opened the page. It can't see the chat or what is in a shared link.
 
+The site's **Copy the message** button gives people a message for their own AI agent, asking it to audit this code and the extension's.
+
 Found a problem? Open an issue, but never attach a real chat.
 
 **If you change the code:** keep `connect-src 'none'`, and add no analytics, outside fonts or scripts.

@@ -108,6 +108,13 @@ Object.assign(tests, {
       assert.deepEqual(tries, ['blocked', 'blocked', 'blocked', 'blocked'], url); assert(v.errors.filter(e => /Content Security Policy/.test(e)).length >= 4, 'blocked by the rule, not by chance'); await v.ctx.close();
     }
   },
+  async 'links to the code and copies a message for an AI audit'() {
+    const v = await visit(), foot = v.page.locator('footer a'); assert.deepEqual(await foot.evaluateAll(l => l.map(a => a.href)), ['https://github.com/tainmar/whatsapp-analyzer', 'https://github.com/tainmar/full-chat-export']);
+    await v.press('Copy the message'); await v.page.getByText('Copied. Paste it to your AI agent.').waitFor(); const said = await v.page.evaluate(() => navigator.clipboard.readText());
+    for (const part of ['https://whatswrapped.procrastination.land\n', 'tainmar/whatsapp-analyzer', 'tainmar/full-chat-export', "connect-src 'none'", 'Don\'t ask me for my chat']) assert(said.includes(part), part);
+    await v.page.getByText('Read the message').click(); assert.equal((await v.page.locator('#audit').innerText()).trim(), said.trim(), 'people can read exactly what they send'); assert((await v.wide()) <= 0); assert.deepEqual(v.errors, []); await v.ctx.close();
+    const w = await visit(); await w.page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); }); await w.press('Copy the message'); await w.page.getByText('Select the message below').waitFor(); assert((await w.page.evaluate(() => getSelection().toString())).startsWith('Please audit')); await w.ctx.close();
+  },
   async 'works with the keyboard, on small screens, and explains problems'() {
     const v = await visit({ viewport: { width: 320, height: 568 } }); await v.page.locator('#file').setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('nope') }); await v.page.getByRole('alert').filter({ hasText: 'does not look like' }).waitFor();
     await v.press('Try it with an invented group'); await v.page.keyboard.press('ArrowRight'); await v.page.getByRole('heading', { name: 'Who talks the most?' }).waitFor(); await v.page.keyboard.press('ArrowRight'); await v.page.getByRole('heading', { name: 'Who talks the most?' }).waitFor();
