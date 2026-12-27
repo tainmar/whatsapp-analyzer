@@ -16,23 +16,52 @@
 <main>
   <section id="home">
     <h1>How well do you know your group?</h1>
-    <p class="lead">Add your group’s chat export. Guess who talks the most, who never sleeps and who laughs at everything. Then see the truth.</p>
-    <label class="drop" id="drop">
-      <input type="file" id="file" accept=".zip,.txt,.json,application/zip,text/plain,application/json">
-      <strong>Choose your export</strong>
-      <span>or drop it here</span>
-    </label>
+    <p class="lead">Guess who talks the most, who never sleeps and who laughs at everything. Then see the truth. Three steps to start.</p>
     <p class="private">Your chat is read on this device. It is never uploaded. <a href="#safe">Is this safe?</a></p>
-    <p id="problem" class="problem" role="alert" hidden></p>
-    <button id="example" class="plain" type="button">Try it with an invented group</button>
-    <div class="how">
-      <h2>How to get your export</h2>
-      <dl>
-        <dt>iPhone</dt><dd>Open the group in WhatsApp, tap its name, then <b>Export chat</b> and <b>Without media</b>. Save it to Files.</dd>
-        <dt>Android</dt><dd>Open the group in WhatsApp, tap ⋮, <b>More</b>, <b>Export chat</b>, then <b>Without media</b>.</dd>
-        <dt>Want reactions too?</dt><dd>WhatsApp leaves them out of its export. Our <a href="https://github.com/tainmar/full-chat-export" rel="noopener">Chrome extension</a> saves them. It is experimental and needs a computer.</dd>
-      </dl>
+    <div class="quick"><a href="#add">I already have my file</a> <button id="example" class="plain" type="button">Try it with an invented group</button></div>
+    <form id="steps" class="steps" autocomplete="off">
+      <fieldset class="picks">
+        <legend>1. Choose what goes in</legend>
+        <label><input type="radio" name="kind" value="essentials" checked><span><b>The essentials</b> <em>Recommended</em><small>Who talks, when, who laughs, and everyone’s favourite emoji. Uses WhatsApp’s own export, from your phone.</small></span></label>
+        <label><input type="radio" name="kind" value="reactions"><span><b>Reactions too</b> <em class="mild">Experimental</em><small>Also who reacts and replies to whom. Needs a computer with Chrome and our extension. WhatsApp doesn’t support it and could restrict your account.</small></span></label>
+      </fieldset>
+      <fieldset data-for="essentials">
+        <legend>2. Save the export</legend>
+        <div class="chips"><label><input type="radio" name="phone" value="iphone" checked><span>iPhone</span></label><label><input type="radio" name="phone" value="android"><span>Android</span></label></div>
+        <ol>
+          <li data-for="iphone">Open the group in WhatsApp and tap its name at the top.</li>
+          <li data-for="iphone">Scroll down and tap <b>Export chat</b>.</li>
+          <li data-for="android">Open the group in WhatsApp and tap ⋮, then <b>More</b>.</li>
+          <li data-for="android">Tap <b>Export chat</b>.</li>
+          <li>Choose <b>Without media</b> <em>Recommended</em><small>Much smaller, with all the recap needs. An export with media works too.</small></li>
+          <li data-for="iphone">Tap <b>Save to Files</b>.</li>
+          <li data-for="android">Save it where you can find it again, for example in Drive.</li>
+        </ol>
+      </fieldset>
+      <fieldset class="picks" data-for="reactions" hidden>
+        <legend>2. Save the export</legend>
+        <label><input type="radio" name="reach" value="browser" checked><span><b>What Chrome already has</b> <em>Recommended</em><small>Often only the recent part of the chat. Asks nothing of your phone, so it is the safer choice.</small></span></label>
+        <label><input type="radio" name="reach" value="phone"><span><b>Older messages too</b><small>Asks your phone for the rest through WhatsApp. More complete, but riskier for your account.</small></span></label>
+        <ol>
+          <li>On a computer, install our <a href="https://github.com/tainmar/full-chat-export#use-it" rel="noopener">Chrome extension</a>.</li>
+          <li>Open WhatsApp Web, click <b>Chat recap</b>, read what it says and choose a group.</li>
+          <li>Leave <b>Include message text</b> on <em>Recommended</em><small>Laughs, questions and emojis need it. The file stays on your computer.</small></li>
+          <li>Click <b>1. Read this browser</b>.</li>
+          <li data-for="phone">Click <b>2. Get older messages from my phone</b>. Keep WhatsApp open on your phone until it finishes.</li>
+          <li>Click <b>4. Save file</b>.</li>
+        </ol>
+      </fieldset>
+    </form>
+    <div class="steps" id="add">
+      <h2>3. Add the file</h2>
+      <p>Saved it on your phone? Open this page there.</p>
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept=".zip,.txt,.json,application/zip,text/plain,application/json">
+        <strong>Choose your export</strong>
+        <span>or drop it here</span>
+      </label>
     </div>
+    <p id="problem" class="problem" role="alert" hidden></p>
     <div class="how" id="safe">
       <h2>Is this safe?</h2>
       <dl>
