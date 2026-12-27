@@ -8,7 +8,7 @@ A website that turns a WhatsApp group into a guessing game: who talks the most, 
 2. They check the names, which come from their phone's contacts, and pick a year or everything.
 3. They play, then share a link. Everyone else opens it on their phone, with no export needed.
 
-The link itself carries the recap, after the `#`, which browsers don't send to servers. It holds the group's name, people's names, scores, emojis and a few dates, never message text. There is no database.
+The link itself carries the recap, after the `#`, which browsers don't send to servers. It holds the group's name, people's names, scores, emojis and a few dates, never message text. There is no database and no server of ours.
 
 ## Files it reads
 
@@ -20,7 +20,7 @@ The link itself carries the recap, after the `#`, which browsers don't send to s
 **Your chat stays on your device.** The page reads the file in your browser. It has no account, no database, no cookies, no analytics and no outside scripts. Don't take our word for it:
 
 - Open the page, turn off your internet connection, then add your export. It still works.
-- `Caddyfile` sends the rule `connect-src 'none'`, so the browser itself blocks the page from sending data in the background.
+- The page carries the rule `connect-src 'none'`, so the browser itself blocks it from sending data in the background. The rule is in `site/index.html` and again in `site/_headers`.
 - Compare the live site with this code: `for f in index.html app.js read.js recap.js example.js style.css; do curl -s "$SITE/$f" | cmp - "site/$f" && echo "same: $f"; done`, with `SITE` set to the address you want to check.
 
 **What to be careful with**
@@ -29,7 +29,7 @@ The link itself carries the recap, after the `#`, which browsers don't send to s
 - An export holds the messages of everyone in the group. Tell them before you share a recap, and clear the name of anyone who wants to be left out.
 - The Chrome extension reads WhatsApp Web in a way WhatsApp doesn't support. That may break its terms, and WhatsApp could restrict your account. The normal export doesn't need it.
 - The site never asks for a phone number, a login code or a QR scan. A page that does is a fake.
-- Like any website, the host can see that your device opened the page. It can't see the chat or what is in a shared link.
+- The site is hosted by Railway as plain files. Like any website, the host can see that your device opened the page. It can't see the chat or what is in a shared link.
 
 Found a problem? Open an issue, but never attach a real chat.
 
@@ -43,7 +43,11 @@ Found a problem? Open an issue, but never attach a real chat.
 | `site/recap.js` | Works out the scores, makes and checks links |
 | `site/app.js` | The screens |
 | `site/example.js` | The invented group |
-| `Caddyfile`, `Dockerfile` | How Railway serves it |
+| `site/_headers` | Security rules the host sends with every file |
+
+## Publish
+
+Railway serves the `site` folder as a static website, with nothing to build and nothing running. Every change on `main` goes live by itself.
 
 ## Test and run
 
