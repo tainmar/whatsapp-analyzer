@@ -1,4 +1,4 @@
-# Sent by the host with every file. connect-src 'none': the browser stops this page from sending data anywhere.
+# Sent by the host with every file. connect-src 'none': the browser blocks the page's background requests, such as fetch.
 /*
   Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
   Referrer-Policy: no-referrer

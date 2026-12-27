@@ -13,6 +13,17 @@ export const TITLES = ['megaphone', 'night', 'early', 'novelist', 'telegraph', '
 
 export const years = chat => [...new Set(chat.messages.map(m => new Date(m.t * 1000).getFullYear()))].sort((a, b) => b - a);
 
+// What to call each person before anyone edits the names, because a shared link shows them.
+// Phone numbers are hidden. Someone with one or two messages is left out: it can be a WhatsApp notice or a pasted line, not a person.
+const NUMBER = /^[+(]?\d[\d\s().-]{5,}$/;
+export function suggestNames(chat) {
+  const per = chat.people.map(() => 0); for (const m of chat.messages) per[m.by]++;
+  const names = Array(per.length).fill(''); let unknown = 0;
+  for (const i of per.map((_, i) => i).sort((a, b) => per[b] - per[a])) if (per[i] >= 3) names[i] = NUMBER.test(chat.people[i]) ? `Unknown ${++unknown}` : chat.people[i].slice(0, 60);
+  return names;
+}
+export const suggestTitle = chat => NUMBER.test(chat.title) ? 'Our group' : chat.title.slice(0, 100);
+
 // names: what to call each person, in the order of chat.people. Empty leaves that person out.
 // Two people given the same name are counted as one.
 export function makeRecap(chat, names, year = null) {
@@ -86,8 +97,8 @@ export function makeRecap(chat, names, year = null) {
   for (const [, i, title] of claims.sort((a, b) => b[0] - a[0])) if (!titles.has(i) && !used.has(title)) { titles.set(i, title); used.add(title); }
   const order = S.map((s, i) => i).sort((a, b) => S[b].n - S[a].n);
 
-  return prune({
-    v: 1, g: chat.title, y: year, p,
+  return onlyShown({
+    v: 1, g: chat.title, y: year, p, n: S.filter(s => s.n).length,
     total, from: list[0].t, to: list.at(-1).t, active: days.size,
     who: order.filter(i => regular[i]).slice(0, 10),
     talk: rank(s => s.n, s => s.n), hours, busiest, silence: silence && silence[1] >= 24 * HOUR ? [silence[0], Math.round(silence[1] / HOUR), silence[2]] : undefined,
@@ -95,10 +106,20 @@ export function makeRecap(chat, names, year = null) {
     long: rank(s => s.words / (s.written || 1), s => s.written, 20), photos: rank(s => s.photos, s => s.photos), gone: rank(s => s.gone, s => s.gone),
     voice: rank(s => s.voice, s => s.voice), emoji: top(emojis, 5).length >= 3 ? top(emojis, 5) : undefined, mine: signature.length >= 3 ? signature : undefined,
     rx: top(rxEmojis, 5).length >= 3 ? top(rxEmojis, 5) : undefined, given: rank(s => s.given, s => s.given), loved: rank(per100('got'), s => s.got), fans: pairs(fans), answers: pairs(answers),
-    titles: order.slice(0, 24).map(i => [i, titles.get(i) || 'few']),
+    titles: order.filter(i => S[i].n).slice(0, 24).map(i => [i, titles.get(i) || 'few']),
   });
 }
-const prune = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null));
+const RANKS = ['talk', 'start', 'night', 'laugh', 'ask', 'long', 'photos', 'gone', 'voice', 'given', 'loved'];
+// Drops empty cards, then every name that no card shows, so the link holds nobody it doesn't need.
+function onlyShown(recap) {
+  const r = Object.fromEntries(Object.entries(recap).filter(([, v]) => v !== undefined && v !== null)), shown = [];
+  const at = i => { const k = shown.indexOf(i); return k >= 0 ? k : shown.push(i) - 1; };
+  r.who = r.who.map(at);
+  if (r.silence) r.silence = [r.silence[0], r.silence[1], at(r.silence[2])];
+  for (const k of [...RANKS, 'mine', 'titles']) if (r[k]) r[k] = r[k].map(([i, ...rest]) => [at(i), ...rest]);
+  for (const k of ['fans', 'answers']) if (r[k]) r[k] = r[k].map(([i, j, n]) => [at(i), at(j), n]);
+  return { ...r, p: shown.map(i => recap.p[i]) };
+}
 
 // ---- The link. Everything sits after the #, which browsers never send to a server. ----
 const squeeze = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
@@ -121,12 +142,12 @@ export function checked(r) {
   if (r?.v !== 1 || !str(r.g, 100) || !Array.isArray(r.p) || !r.p.length || r.p.length > 1100 || !r.p.every(n => str(n, 60))) fail();
   const who = i => Number.isInteger(i) && i >= 0 && i < r.p.length, icon = e => str(e, 40) && !/[\p{L}]/u.test(e);
   const shape = {
-    total: num, from: num, to: num, active: num, y: num, who: a => a.length <= 10 && a.every(who),
+    n: num, total: num, from: num, to: num, active: num, y: num, who: a => a.length <= 10 && a.every(who),
     hours: a => a.length === 24 && a.every(num), busiest: a => a.length === 2 && a.every(num), silence: a => a.length === 3 && num(a[0]) && num(a[1]) && who(a[2]),
     emoji: a => a.length <= 5 && a.every(([e, n]) => icon(e) && num(n)), rx: a => a.length <= 5 && a.every(([e, n]) => icon(e) && num(n)), mine: a => a.length <= 8 && a.every(([i, e, n]) => who(i) && icon(e) && num(n)),
     fans: a => a.length <= 5 && a.every(([i, j, n]) => who(i) && who(j) && num(n)), titles: a => a.length <= 24 && a.every(([i, t]) => who(i) && TITLES.includes(t)),
   };
-  for (const k of ['talk', 'start', 'night', 'laugh', 'ask', 'long', 'photos', 'gone', 'voice', 'given', 'loved']) shape[k] = a => a.length > 0 && a.length <= 8 && a.every(([i, n]) => who(i) && num(n));
+  for (const k of RANKS) shape[k] = a => a.length > 0 && a.length <= 8 && a.every(([i, n]) => who(i) && num(n));
   shape.answers = shape.fans;
   for (const k of ['total', 'from', 'to', 'who', 'hours', 'titles']) if (!(k in r)) fail();
   const out = { v: 1, g: r.g, p: r.p };

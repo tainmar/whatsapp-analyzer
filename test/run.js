@@ -5,7 +5,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import zlib from 'node:zlib';
 import { readFile, parseExport, parseRecapFile } from '../site/read.js';
-import { makeRecap, toLink, fromLink, checked, years } from '../site/recap.js';
+import { makeRecap, toLink, fromLink, checked, suggestNames, suggestTitle, years } from '../site/recap.js';
 import { exampleChat } from '../site/example.js';
 
 const SITE = new URL('../site/', import.meta.url);
@@ -81,6 +81,20 @@ const visit = async (options = {}, url = URL0) => {
   return { ctx, page, errors, asked, press, playOn, wide };
 };
 Object.assign(tests, {
+  async 'a link holds no piece of a message, no phone number and nobody it does not show'() {
+    const secret = /surprise|Zoe|secret|rendez|33 6|Old friend/, line = { android: (d, r) => `${d}, 21:05 - ${r}`, iphone: (d, r) => `[${d} 21:05:00] ${r}` };
+    const traps = ['23/05/2026 19:30 surprise party for Zoe: bring cake', '23/05/2026, 19:30: surprise: Zoe', '[19:30, 23/05/2026] Zoe: surprise', '2026-05-23 19:30 rendez-vous: ici'];
+    for (const [phone, say] of Object.entries(line)) {
+      const rows = Array.from({ length: 90 }, (_, i) => say(`${10 + i % 19}/01/2026`, `${['Ana', 'Bo', '+33 6 12 34 56 78'][i % 3]}: hello ${i}`));
+      rows.push(say('29/01/2026', 'Ana: look at this'), ...traps, say('29/01/2026', 'Ana changed the subject to “Lake: secret”'), ...Array(3).fill(say('10/01/2025', 'Old friend: hi')));
+      const c = parseExport(rows.join('\n'), 'WhatsApp Chat with Lake.txt'); assert(!c.people.some(n => /surprise|Zoe|rendez/.test(n)), `${phone}: ${c.people}`); assert(c.messages.some(m => m.text.includes('surprise party')), 'it stays inside the message');
+      const names = suggestNames(c), r = makeRecap(c, names, 2026); assert.deepEqual([...r.p].sort(), ['Ana', 'Bo', 'Unknown 1']); assert.equal(r.n, 3);
+      assert(!secret.test(JSON.stringify(await fromLink(await toLink(r)))), phone);
+    }
+    assert.equal(suggestTitle({ title: '+33 6 12 34 56 78' }), 'Our group'); assert.equal(suggestTitle({ title: 'Trip 2026' }), 'Trip 2026');
+    const many = { title: 'Big', hasReactions: false, people: [...Array(200)].map((_, i) => 'Person ' + i), messages: [...Array(200)].flatMap((_, i) => [...Array(i < 5 ? 60 : 3)].map((_, k) => ({ t: 1767300000 + k * 60 + i, by: i, kind: 'text', text: 'hi' }))) };
+    const big = makeRecap(many, many.people); assert.equal(big.n, 200); assert(big.p.length <= 30, `${big.p.length} names for 200 people`); checked(JSON.parse(JSON.stringify(big)));
+  },
   async 'plays from upload to a shared link, sending nothing'() {
     const c = exampleChat(), p2 = n => String(n).padStart(2, '0'), long = 'Bartholomew-Alexander Featherstonehaugh the Third of Lake House';
     const txt = c.messages.map(m => { const d = new Date(m.t * 1000); return `[${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}] ${c.people[m.by].replace('Bilal', long)}: ${m.kind === 'image' ? '\u200eimage omitted' : m.text}`; }).join('\r\n');

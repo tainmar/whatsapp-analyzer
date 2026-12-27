@@ -5,7 +5,9 @@
 // kind: text | image | video | audio | sticker | gif | file | poll | place | contact | deleted
 
 const MARKS = /[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
-const LINE = /^\[?(\d{1,4})[./-](\d{1,2})[./-](\d{1,4}),?\s+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*([ap]\.?\s?m\.?)?\]?\s*(?:-\s+)?(.*)$/i;
+const LINE = /^(\[)?(\d{1,4})([./-])(\d{1,2})[./-](\d{1,4})(,)?\s+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*([ap]\.?\s?m\.?)?(\])?\s*(-\s+)?(.*)$/i;
+// How a line writes its date. One export always uses one layout, so a dated line inside a message is not taken for a new message.
+const layout = m => [m[1], m[3], m[6], m[9] && 's', m[10] && 'h', m[11], m[12] && '-'].join('|');
 
 // WhatsApp writes these phrases in the phone's language (English, French, Spanish, German, Italian, Portuguese).
 const KINDS = [
@@ -50,10 +52,12 @@ async function chatTextFrom(file) {
 }
 
 export function parseExport(raw, fileName = '') {
-  const rows = [];
-  for (const line of raw.split(/\r?\n/)) {
-    const m = LINE.exec(line.replace(MARKS, '').replace(/[\u00a0\u202f]/g, ' '));
-    if (m) rows.push({ a: +m[1], b: +m[2], c: +m[3], h: +m[4], mi: +m[5], s: +(m[6] ?? 0), half: m[7]?.[0].toLowerCase(), rest: m[8], marked: line.includes(': \u200e') });
+  const rows = [], lines = raw.split(/\r?\n/), found = lines.map(l => LINE.exec(l.replace(MARKS, '').replace(/[\u00a0\u202f]/g, ' '))), layouts = new Map();
+  for (const m of found) if (m) layouts.set(layout(m), (layouts.get(layout(m)) || 0) + 1);
+  const usual = [...layouts].sort((a, b) => b[1] - a[1])[0]?.[0];
+  for (const [i, line] of lines.entries()) {
+    const m = found[i];
+    if (m && layout(m) === usual) rows.push({ a: +m[2], b: +m[4], c: +m[5], h: +m[7], mi: +m[8], s: +(m[9] ?? 0), half: m[10]?.[0].toLowerCase(), rest: m[13], marked: line.includes(': \u200e') });
     else if (rows.length) rows.at(-1).rest += '\n' + line.replace(MARKS, '');
   }
   if (rows.length < 2) throw new Error('This does not look like a WhatsApp export.');
