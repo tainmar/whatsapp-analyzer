@@ -1,7 +1,7 @@
 // Turns a file into one simple shape. Two kinds of file are understood:
 // WhatsApp's own "Export chat" (ZIP or TXT) and group-chat-export.json from the Group Chat Exporter extension.
 //
-// Result: { title, hasReactions, people: [name], messages: [{ t, by, kind, text, secs?, rx?: [[by, emoji]], re?: by }] }
+// Result: { title, source, hasReactions, people: [name], messages: [{ t, by, kind, text, secs?, rx?: [[by, emoji]], re?: by }] }
 // kind: text | image | video | audio | sticker | gif | file | poll | place | contact | deleted
 
 export type MessageKind =
@@ -27,10 +27,14 @@ export interface ChatMessage {
   secs?: number;
   rx?: Reaction[];
   re?: number;
+  known?: true;         // in a chat joined from two files: the extension saw it, so its reactions and replies are known
 }
 
 export interface Chat {
   title: string;
+  source?: 'phone' | 'extension' | 'both';
+  asked?: number | undefined;    // extension only: the date it was asked to start from
+  short?: boolean;               // extension only: it could not get that far back
   hasReactions: boolean;
   people: string[];
   messages: ChatMessage[];
@@ -80,6 +84,7 @@ interface ExtensionMessage {
 interface ExtensionRecapFile {
   format: string;
   group?: string;
+  coverage?: { askedFrom?: number; reachedStart?: boolean };
   people: ExtensionPerson[];
   messages: ExtensionMessage[];
 }
@@ -210,7 +215,7 @@ export function parseExport(raw: string, fileName = ''): Chat {
   // On iPhone the group itself signs the first notices, and never writes a message.
   const group = [...noticesBy].filter(([n]) => !index.has(n)).sort((a, b) => b[1] - a[1])[0]?.[0];
   const fromFile = fileName.replace(/\.(zip|txt)$/i, '').replace(/^.*?whatsapp( chat)?( -| with| avec| con| mit| com)?\s+/i, '').replace(/_+/g, ' ').trim();
-  return { title: group || fromFile || 'Our group', hasReactions: false, people, messages: messages.sort((a, b) => a.t - b.t) };
+  return { title: group || fromFile || 'Our group', source: 'phone', hasReactions: false, people, messages: messages.sort((a, b) => a.t - b.t) };
 }
 
 const FROM_EXTENSION: Record<string, MessageKind> = {
@@ -265,6 +270,9 @@ export function parseRecapFile(data: unknown): Chat {
   if (!messages.length) throw new Error('This file has no messages in it.');
   return {
     title: data.group || 'Our group',
+    source: 'extension',
+    asked: typeof data.coverage?.askedFrom === 'number' ? data.coverage.askedFrom : undefined,
+    short: data.coverage?.reachedStart === false,
     hasReactions: messages.some(m => Boolean(m.rx)),
     people: data.people.map(p => p.name),
     messages,

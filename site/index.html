@@ -138,7 +138,7 @@ Work only from the public code and the live website. Don't ask me for my chat, a
       <div class="text">
         <fieldset class="picks">
           <legend>How far back?</legend>
-          <label><input type="radio" name="reach" value="browser" checked><span><b>What Chrome already has</b> <em>Recommended</em><small>Often only the recent part of the chat. Asks nothing of your phone, so it is the safer choice.</small></span></label>
+          <label><input type="radio" name="reach" value="browser" checked><span><b>What Chrome already has</b> <em>Recommended</em><small>Often only the recent months. You can add the older messages afterwards, from WhatsApp’s own export. Asks nothing of your phone, so it is the safer choice.</small></span></label>
           <label><input type="radio" name="reach" value="phone"><span><b>Older messages too</b><small>Asks your phone for more through WhatsApp, as far back as WhatsApp Web allows. More complete, but riskier for your account.</small></span></label>
         </fieldset>
         <ul class="do">
@@ -181,6 +181,7 @@ Work only from the public code and the live website. Don't ask me for my chat, a
           <li data-for="iphone">Tap <b>Save to Files</b>.</li>
           <li data-for="android">Save it where you can find it again, for example in Drive.</li>
         </ol>
+        <p id="email" hidden>You already added the extension’s file on this device, so bring this one here too. AirDrop and Quick Share work, and so does an email to yourself.</p>
       </div>
     </section>
 
@@ -193,14 +194,15 @@ Work only from the public code and the live website. Don't ask me for my chat, a
         <div class="stay">Your chat stays here. Nothing is uploaded.</div>
       </div></figure>
       <div class="text">
-        <p>Pick <b>group-chat-export.json</b> from the extension, or the file from WhatsApp’s own export. If it’s on your phone, open this page there.</p>
+        <p id="added" hidden>Already added: <b id="added-name"></b>. Now add <span id="missing"></span>, or <button id="carry" class="inline" type="button">go on without it</button>.</p>
+        <p id="which">Pick <b>group-chat-export.json</b> from the extension, or the file from WhatsApp’s own export. Have both? Add them together: you get every message, and the reactions.</p>
         <p id="problem" class="problem" role="alert" hidden></p>
         <label class="drop" id="drop">
-          <input type="file" id="file" accept=".zip,.txt,.json,application/zip,text/plain,application/json">
+          <input type="file" id="file" multiple accept=".zip,.txt,.json,application/zip,text/plain,application/json">
           <strong>Choose your export</strong>
-          <span>or drop it here</span>
+          <span>one file or both<span class="mouse-only">, or drop them here</span></span>
         </label>
-        <p class="note">Next, you check the names and pick a period. Then you play.</p>
+        <p class="note">Is your export on your phone? Open this page there. Next, you check the names and pick a period. Then you play.</p>
       </div>
     </section>
 

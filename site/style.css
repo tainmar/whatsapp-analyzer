@@ -104,8 +104,19 @@ a { color: inherit; text-underline-offset: .15em; }
 .drop:focus-within { outline: 3px solid #2457ff; outline-offset: 3px; }
 .drop.over { background: #ffe978; border-style: dashed; }
 .drop.busy { opacity: .6; pointer-events: none; }
+.drop.small { padding: .9rem 1rem; border-radius: 1rem; } .drop.small strong { font-size: 1.15rem; }
+.extra { display: grid; gap: .9rem; padding: 1.1rem 1.15rem; border: 2px solid var(--ink); border-radius: 1.25rem; background: #fff; }
+.extra p { margin: 0; } .extra .do { gap: .5rem; } .extra b { font-weight: 700; }
+.extra em { display: inline-block; font-style: normal; font-weight: 600; font-size: .85rem; letter-spacing: 0; line-height: 1.3; padding: .1rem .55rem; border: 2px solid var(--ink); border-radius: 1rem; vertical-align: .1em; }
+.how-to[open] summary { margin-bottom: .25rem; } .extra .how-to > * + * + * { margin-top: .75rem; }
+.spans { display: grid; grid-template-columns: auto 1fr; gap: .15rem .9rem; align-items: center; }
+.spans small { grid-column: 2; color: var(--soft); font-size: .95rem; margin-bottom: .4rem; }
+.span { position: relative; height: 1.4rem; border: 2px solid var(--ink); border-radius: 1rem; overflow: hidden; background: var(--paper); }
+.span i { position: absolute; top: 0; height: 100%; background: var(--yellow); } .span .some { background: #ffb8dc; }
+.since { justify-self: start; margin: 0; padding: .15rem .85rem; border: 2px solid var(--ink); border-radius: 1rem; background: #ffffffa6; font-weight: 600; }
 .private { font-weight: 600; }
 .problem { background: #ffe0d9; border: 2px solid var(--ink); border-radius: 1rem; padding: .75rem 1rem; }
+.inline { background: none; border: 0; padding: .6rem 0; margin: -.6rem 0; text-decoration: underline; text-underline-offset: .2em; }
 .plain { justify-self: start; background: none; border: 0; padding: .6rem 0; min-height: 44px; text-decoration: underline; text-underline-offset: .2em; }
 .how { border-top: 2px solid var(--ink); padding-top: 1.5rem; margin-top: 1rem; }
 .how h2, #setup h2 { font-size: 1.35rem; font-weight: 700; }
@@ -126,7 +137,8 @@ ol.do li { counter-increment: do; } ol.do li::before { content: counter(do); pos
 ul.do li::before { content: ""; position: absolute; left: .55rem; top: .55em; width: .6rem; height: .6rem; border-radius: 50%; background: var(--ink); }
 code { font: inherit; font-weight: 600; background: #fff; border: 2px solid var(--ink); border-radius: .5rem; padding: 0 .4rem; }
 .phone-only { display: none; background: var(--yellow); border: 2px solid var(--ink); border-radius: 1rem; padding: .75rem 1rem; }
-@media (hover: none) and (pointer: coarse) { .phone-only { display: block; } }
+.touch-only { display: none; }
+@media (hover: none) and (pointer: coarse) { .phone-only, .touch-only { display: block; } .mouse-only { display: none; } }
 dl { margin: 1rem 0 0; display: grid; gap: .75rem; }
 dt { font-weight: 700; }
 dd { margin: 0; color: var(--soft); }

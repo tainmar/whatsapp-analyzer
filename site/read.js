@@ -1,7 +1,7 @@
 // Turns a file into one simple shape. Two kinds of file are understood:
 // WhatsApp's own "Export chat" (ZIP or TXT) and group-chat-export.json from the Group Chat Exporter extension.
 //
-// Result: { title, hasReactions, people: [name], messages: [{ t, by, kind, text, secs?, rx?: [[by, emoji]], re?: by }] }
+// Result: { title, source, hasReactions, people: [name], messages: [{ t, by, kind, text, secs?, rx?: [[by, emoji]], re?: by }] }
 // kind: text | image | video | audio | sticker | gif | file | poll | place | contact | deleted
 const MARKS = /[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
 const LINE = /^(\[)?(\d{1,4})([./-])(\d{1,2})[./-](\d{1,4})(,)?\s+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*([ap]\.?\s?m\.?)?(\])?\s*(-\s+)?(.*)$/i;
@@ -139,7 +139,7 @@ export function parseExport(raw, fileName = '') {
     // On iPhone the group itself signs the first notices, and never writes a message.
     const group = [...noticesBy].filter(([n]) => !index.has(n)).sort((a, b) => b[1] - a[1])[0]?.[0];
     const fromFile = fileName.replace(/\.(zip|txt)$/i, '').replace(/^.*?whatsapp( chat)?( -| with| avec| con| mit| com)?\s+/i, '').replace(/_+/g, ' ').trim();
-    return { title: group || fromFile || 'Our group', hasReactions: false, people, messages: messages.sort((a, b) => a.t - b.t) };
+    return { title: group || fromFile || 'Our group', source: 'phone', hasReactions: false, people, messages: messages.sort((a, b) => a.t - b.t) };
 }
 const FROM_EXTENSION = {
     chat: 'text',
@@ -199,6 +199,9 @@ export function parseRecapFile(data) {
         throw new Error('This file has no messages in it.');
     return {
         title: data.group || 'Our group',
+        source: 'extension',
+        asked: typeof data.coverage?.askedFrom === 'number' ? data.coverage.askedFrom : undefined,
+        short: data.coverage?.reachedStart === false,
         hasReactions: messages.some(m => Boolean(m.rx)),
         people: data.people.map(p => p.name),
         messages,

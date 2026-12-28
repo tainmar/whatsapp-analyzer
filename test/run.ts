@@ -6,6 +6,7 @@ import zlib from 'node:zlib';
 import { chromium, devices, type BrowserContext, type BrowserContextOptions, type Locator, type Page } from 'playwright';
 import { readFile, parseExport, parseRecapFile, type Chat } from '../src/read.ts';
 import { makeRecap, toLink, fromLink, checked, suggestNames, suggestTitle, years } from '../src/recap.ts';
+import { combine } from '../src/combine.ts';
 import { exampleChat } from '../src/example.ts';
 
 const SITE = new URL('../site/', import.meta.url);
@@ -43,6 +44,32 @@ const iphone = [
   '\u200e[13/01/2026 21:09:00] Bo: \u200eSONDAGE\u00a0\u00a0:\nPizza ?\n\u200eOPTION\u00a0\u00a0: Oui (2\u00a0votes)',
   '[13/01/2026 21:10:00] Ana: c’est une photo de Bo \u200e<Ce message a été modifié>',
 ].join('\r\n');
+
+// The invented group, as the two files people can have of it: everything from the phone, the end of it from the extension.
+const lake = exampleChat();
+const p2 = (n: number): string => String(n).padStart(2, '0');
+interface Made { from?: number; to?: number; name?: (n: string, i: number) => string; title?: string }
+const fromPhone = ({ from = 0, to, name = n => n, title = 'Lake', seconds = true }: Made & { seconds?: boolean } = {}): string =>
+  [`[01/01/2026 08:00${seconds ? ':00' : ''}] ${title}: \u200eMessages are end-to-end encrypted.`, ...lake.messages.slice(from, to).map(m => {
+    const d = new Date(m.t * 1000);
+    const at = `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}${seconds ? `:${p2(d.getSeconds())}` : ''}`;
+    return `[${at}] ${name(lake.people[m.by] ?? '', m.by)}: ${m.kind === 'image' ? '\u200eimage omitted' : m.text}`;
+  })].join('\r\n');
+const fromExtension = ({ from = 900, to, name = n => n, title = 'Lake', text = true, whole = false, say = t => t }: Made & { text?: boolean; whole?: boolean; say?: (t: string) => string } = {}): string =>
+  JSON.stringify({
+    format: 'chat-recap-2',
+    group: title,
+    coverage: { askedFrom: whole ? lake.messages[from]?.t : 0, reachedStart: whole },
+    people: lake.people.map((n, i) => ({ id: `p${i}`, name: name(n, i) })),
+    messages: lake.messages.slice(from, to).map(m => ({
+      time: m.t, by: `p${m.by}`, type: m.kind === 'image' ? 'image' : 'chat', ...(text && m.kind === 'text' ? { text: say(m.text) } : {}),
+      reactions: (m.rx ?? []).map(([by, emoji]) => ({ by: `p${by}`, emoji })),
+      ...(m.re === undefined ? {} : { replyToBy: `p${m.re}` }),
+    })),
+  });
+const readPhone = (o?: Parameters<typeof fromPhone>[0]): Chat => parseExport(fromPhone(o));
+const readExtension = (o?: Parameters<typeof fromExtension>[0]): Chat => parseRecapFile(JSON.parse(fromExtension(o)));
+const reactions = (c: Chat): number => c.messages.reduce((n, m) => n + (m.rx?.length ?? 0), 0);
 
 const tests: Record<string, () => void | Promise<void>> = {
   'reads an iPhone export'() {
@@ -116,6 +143,80 @@ const tests: Record<string, () => void | Promise<void>> = {
     assert.ok(link.length < 2500, String(link.length));
     assert.deepEqual(await fromLink(link), r);
     assert.ok(!JSON.stringify(r).includes('train is late'), 'no message text');
+  },
+  'joins the two files of a group and counts every message once'() {
+    const late = lake.messages.slice(900);
+    const lateReactions = late.reduce((n, m) => n + (m.rx?.length ?? 0), 0);
+    const cases: Record<string, readonly [Chat, Chat]> = {
+      'as they come': [readPhone(), readExtension()],
+      'an export without seconds': [readPhone({ seconds: false }), readExtension()],
+      'a file without message text': [readPhone(), readExtension({ text: false })],
+      'neither seconds nor text': [readPhone({ seconds: false }), readExtension({ text: false })],
+      'other names in each file': [readPhone({ name: n => (n === 'Finn' ? '+33 6 12 34 56 78' : n) }), readExtension({ name: n => (n === 'Ana' ? 'Me' : n) })],
+      'edited messages': [readPhone(), readExtension({ say: t => (t.includes('train') ? `${t}, sorry` : t) })],
+    };
+    for (const [what, [phone, extension]] of Object.entries(cases)) {
+      const both = combine(phone, extension);
+      assert.ok(both, what);
+      assert.equal(both.chat.messages.length, 1400, what);
+      assert.equal(both.shared, 500, what);
+      assert.equal(both.gap, null, what);
+      assert.equal(reactions(both.chat), lateReactions, `${what}: reactions`);
+      assert.deepEqual([...both.chat.people].sort(), [...lake.people].sort(), what);
+      const place = lake.people.map(n => both.chat.people.indexOf(n));
+      assert.deepEqual(both.chat.messages.map(m => m.by), lake.messages.map(m => place[m.by]), `${what}: everyone keeps their messages`);
+      assert.ok(both.chat.messages.every((m, i) => m.kind !== 'text' || m.text.startsWith(lake.messages[i]?.text ?? '?')), `${what}: text`);
+      assert.deepEqual(both.chat.messages.slice(900).map(m => (m.rx ?? []).map(([by, e]) => [both.chat.people[by], e])), late.map(m => (m.rx ?? []).map(([by, e]) => [lake.people[by], e])), `${what}: who reacted`);
+    }
+  },
+  'joins files made in different time zones'() {
+    for (const hours of [5, -9, 5.5]) {
+      for (const text of [true, false]) {
+        const phone = readPhone();
+        const both = combine({ ...phone, messages: phone.messages.map(m => ({ ...m, t: m.t - hours * 3600 })) }, readExtension({ text }));
+        assert.ok(both);
+        assert.equal(both.chat.messages.length, 1400);
+        assert.deepEqual(both.chat.messages.map(m => m.t), lake.messages.map(m => m.t), 'on this device’s clock');
+      }
+    }
+  },
+  'never joins two different groups, and says when a stretch is missing'() {
+    let seed = 3;
+    const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const start = lake.messages[900]?.t ?? 0, end = lake.messages.at(-1)?.t ?? 0;
+    const other = parseRecapFile({
+      format: 'chat-recap-2',
+      group: 'Work',
+      people: lake.people.map((n, i) => ({ id: `p${i}`, name: n })),        // the same people in another group
+      messages: Array.from({ length: 300 }, (_, i) => ({ time: Math.floor(start + rnd() * (end - start)), by: `p${i % 6}`, type: 'chat', text: i % 5 ? `other ${i}` : 'ok' })).sort((a, b) => a.time - b.time),
+    });
+    assert.equal(combine(readPhone(), other), null);
+    assert.equal(combine(readPhone({ to: 400 }), readExtension({ title: 'Work', name: n => `${n} from work` })), null, 'no overlap and nobody in common');
+    const both = combine(readPhone({ to: 400 }), readExtension());
+    assert.ok(both);
+    assert.deepEqual(both.gap, [lake.messages[399]?.t, lake.messages[900]?.t]);
+    assert.equal(both.chat.messages.length, 900);
+    assert.equal(combine(readPhone({ to: 900 }), readExtension({ from: 899, whole: true }))?.gap, null);
+  },
+  async 'says since when reactions are known, and compares people fairly'() {
+    const both = combine(readPhone(), readExtension());
+    assert.ok(both);
+    const r = makeRecap(both.chat, both.chat.people), only = makeRecap(readExtension(), lake.people);
+    assert.ok(r && only);
+    assert.equal(r.total, 1400);
+    assert.deepEqual(r.known, [lake.messages[900]?.t, lake.messages.at(-1)?.t]);
+    const named = (x: typeof r, k: 'loved' | 'given'): unknown => x[k]?.map(([i, v]) => [x.p[i], v]);
+    assert.deepEqual(named(r, 'loved'), named(only, 'loved'), 'per message whose reactions are known');
+    assert.deepEqual(named(r, 'given'), named(only, 'given'));
+    assert.equal(only.known, undefined, 'one file covers its whole period');
+    assert.deepEqual(await fromLink(await toLink(r)), r);
+    assert.throws(() => checked({ ...r, known: ['a', 1] }));
+    const old = JSON.parse(JSON.stringify(r)) as Record<string, unknown>;
+    delete old.known;
+    assert.equal(checked(old).known, undefined, 'links made before still open');
+    const early = combine(readPhone(), readExtension({ from: 300, to: 700 }));
+    assert.ok(early);
+    assert.deepEqual(makeRecap(early.chat, early.chat.people)?.known, [lake.messages[300]?.t, lake.messages[699]?.t]);
   },
   'keeps coloured hearts and never says "the most" in a title'() {
     const c = exampleChat();
@@ -308,6 +409,7 @@ Object.assign(tests, {
     await v.press('Next');
     await on('Add the file');
     assert.ok(await inView(p.locator('#drop')), 'the file button needs no scrolling');
+    assert.ok(await p.locator('#which').isVisible() && !(await p.locator('#added').isVisible()));
     assert.equal(await p.getByRole('button', { name: 'Next' }).count(), 0);
 
     // The browser's Back button, the page's own one, and a link straight to a step.
@@ -370,7 +472,6 @@ Object.assign(tests, {
   },
   async 'plays from upload to a shared link, sending nothing'() {
     const c = exampleChat();
-    const p2 = (n: number): string => String(n).padStart(2, '0');
     const long = 'Bartholomew-Alexander Featherstonehaugh the Third of Lake House';
     const txt = c.messages.map(m => {
       const d = new Date(m.t * 1000);
@@ -402,6 +503,84 @@ Object.assign(tests, {
     assert.deepEqual(w.errors, []);
     await v.ctx.close();
     await w.ctx.close();
+  },
+  async 'takes both files at once or one after the other, in any order'() {
+    const file = (name: string, text: string) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(text) });
+    const phone = file('WhatsApp Chat - Lake.txt', fromPhone({ name: n => (n === 'Finn' ? '+33 6 12 34 56 78' : n) }));
+    const extension = file('group-chat-export.json', fromExtension());
+    const heard = (v: VisitSession): Locator => v.page.getByText('500 messages are in both and count once.');
+
+    const v = await visit();
+    await v.page.locator('#file').setInputFiles([extension, phone]);
+    await heard(v).waitFor();
+    await v.page.getByText('1,400 messages from 6 people').waitFor();
+    assert.ok((await v.wide()) <= 0);
+    await v.press('Start');
+    const labels = new Set<string>();
+    await v.playOn(async p => { await p.locator('.choices button').first().click(); for (const s of await p.locator('.since').allInnerTexts()) labels.add(s); });
+    assert.equal(labels.size, 1);
+    assert.match([...labels][0] ?? '', /^Since \d+ \w+ 2026$/);
+    await v.press('Share with the group');
+    await v.page.getByText('Link copied').waitFor();
+    assert.ok(!(await v.page.evaluate(() => navigator.clipboard.readText())).includes('#check'));
+    assert.deepEqual(v.errors, []);
+    assert.ok(v.asked.every(u => u.startsWith(URL0)));
+    await v.ctx.close();
+
+    // The extension's file first. It stops early, so the page says so and asks for the other one. What was typed stays.
+    const w = await visit({ timezoneId: 'America/New_York' });
+    await w.page.locator('#file').setInputFiles(extension);
+    await w.page.getByRole('heading', { name: 'Add the older messages' }).waitFor();
+    await w.page.getByText(/^This file starts on \d+ \w+ 2026, because/).waitFor();
+    await w.page.getByText('How to get it').click();
+    await w.page.getByText('500 messages from 6 people').waitFor();
+    await w.page.getByLabel('Name shown for Ana').fill('Annie');
+    await w.page.getByLabel('Name shown for Finn').fill('Finny');
+    await w.page.getByLabel('Group name').fill('Lake 2026');
+    await w.page.getByRole('link', { name: 'Show me with pictures' }).click();
+    await w.page.getByRole('heading', { name: 'Find Export chat' }).waitFor();
+    await w.press('Next');
+    await w.page.getByText('bring this one here too').waitFor();
+    await w.press('Next');
+    await w.page.getByText('Already added: the extension’s file of “Lake”. Now add WhatsApp’s own export').waitFor();
+    await w.page.locator('#file').setInputFiles(phone);
+    await heard(w).waitFor();
+    assert.equal(await w.page.getByLabel('Name shown for Ana').inputValue(), 'Annie');
+    assert.equal(await w.page.getByLabel('Name shown for Finn').inputValue(), 'Finny');
+    assert.equal(await w.page.getByLabel('Group name').inputValue(), 'Lake 2026');
+    await w.page.goBack();
+    await w.page.getByText('Already added: both files of “Lake”').waitFor();
+    await w.page.goForward();
+    await heard(w).waitFor();
+    assert.equal(await w.page.getByLabel('Name shown for Ana').inputValue(), 'Annie');
+    assert.deepEqual(w.errors, []);
+    await w.ctx.close();
+
+    // The phone's export first, then the other one dropped on the page. Then a file of another group, and one that isn't a chat.
+    const x = await visit({ viewport: { width: 1280, height: 800 } });
+    await x.page.locator('#file').setInputFiles(phone);
+    await x.page.getByRole('heading', { name: 'Add the reactions' }).waitFor();
+    await x.page.getByLabel('Name shown for +33 6 12 34 56 78').fill('Fin');
+    const drop = (f: { name: string; buffer: Buffer }): Promise<void> => x.page.evaluate(([name, text]) => {
+      const data = new DataTransfer();
+      data.items.add(new File([text], name));
+      dispatchEvent(new DragEvent('drop', { dataTransfer: data, cancelable: true }));
+    }, [f.name, f.buffer.toString()] as const);
+    await drop(extension);
+    await heard(x).waitFor();
+    assert.equal(await x.page.getByLabel('Name shown for Finn').inputValue(), 'Fin', 'a typed name follows the person');
+    await drop(file('notes.txt', 'nope'));
+    await x.page.getByRole('alert').filter({ hasText: 'does not look like' }).waitFor();
+    await drop(file('group-chat-export.json', fromExtension({ title: 'Work', say: () => 'something else', name: n => `${n} W` }).replace(/"time":(\d+)/g, (_, t: string) => `"time":${Number(t) + 41 * (Number(t) % 97)}`)));
+    await x.page.getByRole('alert').filter({ hasText: 'don’t look like the same group' }).waitFor();
+    await heard(x).waitFor();
+    await x.press('Use only the extension’s file, “Work”');
+    await x.page.getByRole('heading', { name: 'Work', exact: true }).waitFor();
+    assert.equal(await x.page.getByLabel('Group name').inputValue(), 'Work');
+    await x.page.locator('#setup input[type=file]').setInputFiles([phone, phone]);
+    await x.page.getByText('These files are the same kind').waitFor();
+    assert.deepEqual(x.errors, []);
+    await x.ctx.close();
   },
   async 'keeps the promises on the page: works with the internet off, stores nothing'() {
     const v = await visit();

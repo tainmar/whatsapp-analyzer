@@ -4,6 +4,7 @@ import {
   type EmojiCount, type PairEntry, type RankKey, type Recap, type TitleKey,
 } from './recap.ts';
 import { exampleChat } from './example.ts';
+import { combine, type Combined } from './combine.ts';
 
 type Child = Node | string | null | undefined | false;
 type Kids = Child | readonly Child[];
@@ -16,8 +17,8 @@ type RankMeta = readonly [
 ];
 
 type Card =
-  | { kind: 'info'; show: () => HTMLElement[] }
-  | { kind: 'guess'; ask: string; right: number[]; choices: number[]; show: () => HTMLElement[] }
+  | { kind: 'info'; show: () => (HTMLElement | null)[] }
+  | { kind: 'guess'; ask: string; right: number[]; choices: number[]; show: () => (HTMLElement | null)[] }
   | { kind: 'end' };
 
 function $<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -37,9 +38,13 @@ function h<K extends keyof HTMLElementTagNameMap>(
   return e;
 }
 
+const fileInput = $<HTMLInputElement>('file');
+const problem = $('problem');     // moves next to whatever it is about
+
 const count = (n: number): string => n.toLocaleString('en-GB');
 const many = (n: number, one: string, more = one + 's'): string => `${count(n)} ${n === 1 ? one : more}`;
 const date = (t: number): string => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+const stretch = ([from, to]: readonly [number, number], end: number): string => (end - to > 86400 ? `${date(from)} to ${date(to)}` : `Since ${date(from)}`);
 const hour = (i: number): string => `${String(i).padStart(2, '0')}:00`;
 const show = (id: 'home' | 'steps' | 'setup' | 'deck'): void => {
   for (const s of ['home', 'steps', 'setup', 'deck'] as const) $(s).hidden = s !== id;
@@ -101,9 +106,12 @@ const heading = (text: string): HTMLHeadingElement => h('h2', { tabIndex: -1 }, 
 function cardsFor(r: Recap): Card[] {
   const name = (i: number): string => r.p[i] ?? '';
   const out: Card[] = [];
-  const say = (title: string, ...body: HTMLElement[]): void => {
+  const say = (title: string, ...body: (HTMLElement | null)[]): void => {
     out.push({ kind: 'info', show: () => [heading(title), ...body] });
   };
+  // Reactions and replies can be known for a part of the period only. Every card about them says so.
+  const since = (): HTMLElement | null => (r.known ? h('p', { className: 'since' }, stretch(r.known, r.to)) : null);
+  const partly: readonly RankKey[] = ['given', 'loved'];
   const guess = (key: RankKey): void => {
     const list = r[key];
     const first = list?.[0];
@@ -120,12 +128,13 @@ function cardsFor(r: Recap): Card[] {
         heading(best.length > 1 ? `It’s a tie: ${best.map(name).join(', ')}` : headline(name(winner))),
         rows(list.map(([i, v]): RowItem => [name(i), String(unit(v)), v / first[1]])),
         h('p', { className: 'note' }, how),
+        partly.includes(key) ? since() : null,
       ],
     });
   };
-  const faces = (title: string, list: readonly EmojiCount[] | undefined, note: string): void => {
+  const faces = (title: string, list: readonly EmojiCount[] | undefined, note: string, ...more: (HTMLElement | null)[]): void => {
     if (!list) return;
-    say(title, h('ol', { className: 'rows' }, list.map(([e, n]) => h('li', {}, h('b', { className: 'face' }, e), h('span', {}, count(n))))), h('p', { className: 'note' }, note));
+    say(title, h('ol', { className: 'rows' }, list.map(([e, n]) => h('li', {}, h('b', { className: 'face' }, e), h('span', {}, count(n))))), h('p', { className: 'note' }, note), ...more);
   };
 
   say(
@@ -174,12 +183,12 @@ function cardsFor(r: Recap): Card[] {
     );
   }
   guess('given');
-  faces('The reactions you use most', r.rx, 'Times each one was used');
+  faces('The reactions you use most', r.rx, 'Times each one was used', since());
   guess('loved');
   const pairs = (title: string, list: readonly PairEntry[] | undefined, what: readonly [string, string]): void => {
     const first = list?.[0];
     if (!list || !first) return;
-    say(title, rows(list.map(([i, j, n]): RowItem => [`${name(i)} → ${name(j)}`, many(n, what[0], what[1]), n / first[2]])));
+    say(title, rows(list.map(([i, j, n]): RowItem => [`${name(i)} → ${name(j)}`, many(n, what[0], what[1]), n / first[2]])), since());
   };
   pairs('Biggest fans', r.fans, ['reaction', 'reactions']);
   pairs('Who answers whom', r.answers, ['reply', 'replies']);
@@ -212,6 +221,7 @@ function play(recap: Recap, { shared }: { shared: boolean }): void {
     home.onclick = e => {
       e.preventDefault();
       if (location.hash) history.replaceState(null, '', location.pathname);
+      forget();
       show('home');
     };
     const share = async (): Promise<void> => {
@@ -267,7 +277,7 @@ function play(recap: Recap, { shared }: { shared: boolean }): void {
       if (c.kind === 'guess' && mine !== null && mine !== undefined) {
         body.append(h('p', { className: 'verdict' }, c.right.includes(mine) ? 'You got it.' : `You said ${recap.p[mine] ?? ''}.`));
       }
-      body.append(...c.show());
+      body.append(...c.show().filter(e => e !== null));
     }
     const card = h(
       'article',
@@ -298,7 +308,80 @@ function play(recap: Recap, { shared }: { shared: boolean }): void {
   draw();
 }
 
-function setup(chat: Chat): void {
+// ---- The files. One is enough. The other one of the same group can be added at any time. ----
+type Source = 'phone' | 'extension';
+const SOURCES: Record<Source, string> = { phone: 'WhatsApp’s own export', extension: 'the extension’s file' };
+const files: Partial<Record<Source, Chat>> = {};
+const sourceOf = (chat: Chat): Source => (chat.source === 'extension' ? 'extension' : 'phone');
+const forget = (): void => { delete files.phone; delete files.extension; typed = nothing; };
+
+// What someone already changed on the setup page, so that looking up the steps or adding the second file doesn't undo it.
+interface Typed { group: string | null; year: string | null; names: Map<string, string> }
+const nothing = (): Typed => ({ group: null, year: null, names: new Map() });
+let typed = nothing;
+
+const picker = (label: string): HTMLLabelElement => {
+  const input = h('input', { type: 'file', multiple: true, accept: fileInput.accept });
+  input.onchange = () => { void open([...(input.files ?? [])]); };
+  return h('label', { className: 'drop small' }, input, h('strong', {}, label), h('span', { className: 'mouse-only' }, 'or drop it here'));
+};
+const item = (...kids: Kids[]): HTMLLIElement => h('li', {}, ...kids);
+const strong = (text: string): HTMLElement => h('b', {}, text);
+
+// Under the title: what this chat covers, and how the other file would complete it.
+function coverage(chat: Chat, joined: Combined | null): HTMLElement {
+  const first = chat.messages[0]?.t ?? 0, last = chat.messages.at(-1)?.t ?? 0;
+  const box = (title: Kids, ...kids: Kids[]): HTMLElement => h('section', { className: 'extra' }, h('h2', {}, title), ...kids);
+  const optional = (title: string): Kids => [`${title} `, h('em', {}, 'Optional')];
+  if (joined) {
+    const seen = chat.messages.filter(m => m.known);
+    type Part = readonly [from: number, to: number];
+    const line = (name: string, colour: string, ...parts: Part[]): Kids[] => {
+      const share = (seconds: number): number => (100 * seconds) / (last - first || 1);
+      const bars = parts.map(([from, to]) => {
+        const bar = h('i', { className: colour });
+        const width = Math.min(100, Math.max(2, share(to - from)));
+        bar.style.width = `${width}%`;
+        bar.style.left = `${Math.min(100 - width, share(from - first))}%`;
+        return bar;
+      });
+      return [h('b', {}, name), h('div', { className: 'span' }, bars), h('small', {}, stretch([parts[0]?.[0] ?? first, parts.at(-1)?.[1] ?? last], last) + (parts.length > 1 ? ', with a gap' : ''))];
+    };
+    const messages: Part[] = joined.gap ? [[first, joined.gap[0]], [joined.gap[1], last]] : [[first, last]];
+    return box(
+      joined.gap ? 'A stretch is missing' : 'Both files fit together',
+      joined.gap
+        ? h('p', {}, `Your phone’s export stops on ${date(joined.gap[0])} and the extension’s file starts on ${date(joined.gap[1])}. Export the chat again on your phone and add it here.`)
+        : joined.shared > 0 && h('p', {}, `${many(joined.shared, 'message')} ${joined.shared === 1 ? 'is' : 'are'} in both and ${joined.shared === 1 ? 'counts' : 'count'} once.`),
+      h('div', { className: 'spans' }, ...line('Messages', 'all', ...messages), ...line('Reactions', 'some', [seen[0]?.t ?? first, seen.at(-1)?.t ?? last])),
+      joined.gap && picker('Add a newer export'),
+    );
+  }
+  if (chat.source === 'extension') {
+    const how = h('details', { className: 'how-to' },
+      h('summary', {}, chat.short ? 'How to get it' : 'Want older messages too?'),
+      h('ul', { className: 'do' },
+        item(strong('iPhone: '), 'open the group, tap its name, then ', strong('Export chat'), ' and ', strong('Without media'), '.'),
+        item(strong('Android: '), 'open the group, tap ', strong('⋮'), ' and ', strong('More'), ', then ', strong('Export chat'), ' and ', strong('Without media'), '.'),
+        item('Send the file to this computer. AirDrop and Quick Share work, and so does an email to yourself.')),
+      h('p', {}, h('a', { href: '#export' }, 'Show me with pictures')),
+      chat.short ? null : picker('Add WhatsApp’s own export'));
+    return chat.short
+      ? box(optional('Add the older messages'),
+        h('p', {}, `This file starts on ${date(first)}, because the browser had nothing older. Your phone probably does. Add WhatsApp’s own export too, and your Wrapped covers both, with the reactions kept.`),
+        picker('Add WhatsApp’s own export'), how)
+      : box('Reactions and replies are in', how);
+  }
+  return box(
+    optional('Add the reactions'),
+    h('p', {}, 'WhatsApp leaves them out of its own export. Our Chrome extension makes a file that has them. Add it too, and you also see who reacts to whom.'),
+    h('p', { className: 'touch-only' }, 'That needs a computer: open this page there and add both files.'),
+    h('div', { className: 'mouse-only' }, picker('Add the extension’s file')),
+    h('p', {}, h('a', { href: '#install' }, 'How to get it')),
+  );
+}
+
+function setup(chat: Chat, joined: Combined | null, before: Typed): void {
   const ys = years(chat);
   const per = chat.people.map((_, i) => chat.messages.filter(m => m.by === i).length);
   const order = per.map((_, i) => i).sort((a, b) => (per[b] ?? 0) - (per[a] ?? 0));
@@ -306,8 +389,10 @@ function setup(chat: Chat): void {
   const latest = ys.length > 1 && topYear !== undefined && chat.messages.filter(m => new Date(m.t * 1000).getFullYear() === topYear).length >= 300
     ? String(topYear)
     : '';
+  const chosen = before.year !== null && (before.year === '' || ys.includes(Number(before.year))) ? before.year : latest;
+  let year = before.year;
   const chip = (value: string, label: string): HTMLLabelElement =>
-    h('label', {}, h('input', { type: 'radio', name: 'year', value, checked: value === latest }), h('span', {}, label));
+    h('label', {}, h('input', { type: 'radio', name: 'year', value, checked: value === chosen, onchange: () => { year = value; } }), h('span', {}, label));
   const first = suggestNames(chat);
   const hint = (i: number): string => {
     const person = chat.people[i] ?? '';
@@ -318,9 +403,15 @@ function setup(chat: Chat): void {
         ? `${person} (the number stays hidden)`
         : `Left out: “${person.slice(0, 60)}”. Type a name to include it.`;
   };
-  const group = h('input', { value: suggestTitle(chat), maxLength: 100, ariaLabel: 'Group name', autocomplete: 'off' });
-  const inputs = chat.people.map((n, i) => h('input', { value: first[i] ?? '', maxLength: 60, ariaLabel: `Name shown for ${n}`, autocomplete: 'off' }));
-  const problem = h('p', { className: 'problem', role: 'alert', hidden: true });
+  const title = suggestTitle(chat);
+  const group = h('input', { value: before.group ?? title, maxLength: 100, ariaLabel: 'Group name', autocomplete: 'off' });
+  const inputs = chat.people.map((n, i) => h('input', { value: before.names.get(n) ?? first[i] ?? '', maxLength: 60, ariaLabel: `Name shown for ${n}`, autocomplete: 'off' }));
+  typed = () => ({
+    group: group.value === title ? null : group.value,
+    year,
+    names: new Map(inputs.flatMap((input, i): [string, string][] => (input.value === (first[i] ?? '') ? [] : [[chat.people[i] ?? '', input.value]]))),
+  });
+  const nobody = h('p', { className: 'problem', role: 'alert', hidden: true });
   const form = h('form', {
     onsubmit: e => {
       e.preventDefault();
@@ -329,9 +420,9 @@ function setup(chat: Chat): void {
         inputs.map(i => i.value),
         Number(new FormData(form).get('year')) || null,
       );
-      problem.hidden = Boolean(recap);
+      nobody.hidden = Boolean(recap);
       if (recap) play(recap, { shared: false });
-      else problem.textContent = 'Nobody is left. Keep at least one name.';
+      else nobody.textContent = 'Nobody is left. Keep at least one name.';
     },
   });
   form.className = 'form';
@@ -339,7 +430,8 @@ function setup(chat: Chat): void {
   form.style.gap = '2rem';
   form.append(
     h('h1', { tabIndex: -1 }, chat.title),
-    h('p', { className: 'lead' }, `${many(chat.messages.length, 'message')} from ${many(chat.people.length, 'person', 'people')}.${chat.hasReactions ? '' : ' No reactions in this file, so those cards are left out.'}`),
+    h('p', { className: 'lead' }, `${many(chat.messages.length, 'message')} from ${many(chat.people.length, 'person', 'people')}, ${date(chat.messages[0]?.t ?? 0)} to ${date(chat.messages.at(-1)?.t ?? 0)}.`),
+    coverage(chat, joined),
   );
   if (ys.length > 1) {
     form.append(h('fieldset', {}, h('legend', {}, 'Which period?'), h('div', { className: 'chips' }, chip('', 'Everything'), ys.map(y => chip(String(y), String(y))))));
@@ -356,12 +448,34 @@ function setup(chat: Chat): void {
         return h('li', {}, h('label', {}, inputs[i], h('span', {}, count(per[i] ?? 0)), note ? h('small', {}, note) : false));
       })),
     ),
-    problem,
+    nobody,
     h('button', { className: 'go' }, 'Start'),
   );
   $('setup').replaceChildren(form);
   show('setup');
   form.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
+}
+
+// Shows what has been added so far, on its own or joined. False: nothing was added, or two different groups were.
+function ready(): boolean {
+  const { phone, extension } = files;
+  const only = phone ?? extension;
+  if (!only) return false;
+  const before = typed();
+  if (phone && extension) {
+    const joined = combine(phone, extension);
+    if (!joined) return false;
+    // The two files can name one person differently. A typed name follows the person.
+    for (const [chat, to] of [[phone, joined.moved.phone], [extension, joined.moved.extension]] as const) {
+      chat.people.forEach((name, i) => {
+        const changed = before.names.get(name);
+        if (changed !== undefined) before.names.set(joined.chat.people[to[i] ?? -1] ?? name, changed);
+      });
+    }
+    setup(joined.chat, joined, before);
+  } else setup(only, null, before);
+  if (location.hash !== '#check') history.pushState({ inside: true }, '', '#check');
+  return true;
 }
 
 // One full page per step. The address keeps the step (#install), so the browser's Back button works and a link can open on it.
@@ -384,13 +498,22 @@ const picked = (): void => {
   const on = new Set([...new FormData(steps).values()].filter((v): v is string => typeof v === 'string'));
   const at = here();
   for (const e of steps.querySelectorAll<HTMLElement>('[data-for]')) e.hidden = !on.has(e.dataset.for ?? '');
+  const only = files.phone ?? files.extension;
+  $('added').hidden = !only;
+  $('which').hidden = Boolean(only);
+  if (only) {
+    const both = files.phone && files.extension;
+    $('added-name').textContent = `${both ? 'both files' : SOURCES[sourceOf(only)]} of “${only.title}”`;
+    $('missing').textContent = both ? 'a newer file' : SOURCES[files.phone ? 'extension' : 'phone'];
+  }
+  $('email').hidden = !files.extension;
   $('bar').ariaLabel = `Step ${at + 1} of ${path().length}`;
   $('bar').replaceChildren(...path().map((_, i) => h('i', { className: i <= at ? 'done' : '' })));
 };
 const step = (name: Step): void => {
   if (!path().includes(name)) choice('kind').value = PATHS.essentials.some(s => s === name) ? 'essentials' : 'reactions';
   for (const e of steps.querySelectorAll<HTMLElement>('[data-step]')) e.hidden = e.dataset.step !== name;
-  $('problem').hidden = true;
+  problem.hidden = true;
   $('next').hidden = name === 'add';
   picked();
   show('steps');
@@ -430,30 +553,61 @@ $('send').onclick = async () => {
   }
 };
 
-const complain = (text: string, before: Element): void => {
-  const problem = $('problem');
+const complain = (before: Element, ...kids: Kids[]): void => {
   before.before(problem);
-  problem.textContent = text;
+  problem.replaceChildren(...kids.flat().filter((k): k is Node | string => k !== null && k !== undefined && k !== false));
   problem.hidden = false;
   problem.scrollIntoView({ block: 'center' });
 };
 
-const fileInput = $<HTMLInputElement>('file');
-async function open(file: File | undefined): Promise<void> {
-  if (!file) return;
-  $('problem').hidden = true;
-  $('drop').classList.add('busy');
+const reading = (on: boolean): void => { for (const e of document.querySelectorAll('.drop')) e.classList.toggle('busy', on); };
+async function open(list: readonly File[]): Promise<void> {
+  if (!list.length) return;
+  problem.hidden = true;
+  reading(true);
+  // A problem shows where the person is: on the setup page if they were adding the second file, else on the "Add" step.
+  const adding = !$('setup').hidden;
+  const say = (...kids: Kids[]): void => {
+    if (!adding) {
+      if (here() !== path().length - 1) history.pushState({ inside: true }, '', '#add');
+      step('add');
+    }
+    complain(adding ? $('setup').querySelector('.extra') ?? $('setup') : $('drop'), ...kids);
+  };
+  const old = { ...files };
   try {
-    setup(await readFile(file));
+    const chats = await Promise.all(list.map(async file => {
+      try { return await readFile(file); } catch (e) {
+        const why = e instanceof Error && e.message ? e.message : 'This file could not be read.';
+        throw new Error(list.length > 1 ? `${file.name}: ${why}` : why);
+      }
+    }));
+    const added: Partial<Record<Source, Chat>> = {};
+    for (const chat of chats) {
+      if (added[sourceOf(chat)]) throw new Error('These files are the same kind. Add one file from the extension and one from WhatsApp’s own export.');
+      added[sourceOf(chat)] = chat;
+    }
+    if (!Object.keys(old).some(k => !(k in added))) typed = nothing;      // everything is replaced, so this is a new start
+    Object.assign(files, added);
+    if (!ready()) {
+      const both = { ...files };
+      delete files.phone;
+      delete files.extension;
+      Object.assign(files, old);
+      const use = (source: Source): Kids => {
+        const chat = both[source];
+        return chat && h('button', { type: 'button', className: 'copy', onclick: () => { forget(); files[source] = chat; ready(); } }, `Use only ${SOURCES[source]}, “${chat.title}”`);
+      };
+      say('These two files don’t look like the same group, so they were not joined.', use('phone'), use('extension'));
+    }
   } catch (e) {
-    if (here() !== path().length - 1) history.pushState({ inside: true }, '', '#add');
-    step('add');
-    complain(e instanceof Error && e.message ? e.message : 'This file could not be read.', $('drop'));
+    say(e instanceof Error && e.message ? e.message : 'This file could not be read.');
   }
-  $('drop').classList.remove('busy');
+  reading(false);
   fileInput.value = '';
 }
-fileInput.onchange = () => { void open(fileInput.files?.[0]); };
+fileInput.onchange = () => { void open([...(fileInput.files ?? [])]); };
+$('carry').onclick = () => { ready(); };
 $('copy').onclick = async () => {
   const text = $('audit').textContent ?? '';
   try {
@@ -470,12 +624,13 @@ $('example').onclick = () => {
   const recap = makeRecap(c, c.people);
   if (recap) play(recap, { shared: false });
 };
-addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); });
-addEventListener('dragleave', () => $('drop').classList.remove('over'));
+const over = (on: boolean): void => { for (const e of document.querySelectorAll('.drop')) e.classList.toggle('over', on); };
+addEventListener('dragover', e => { e.preventDefault(); over(true); });
+addEventListener('dragleave', () => over(false));
 addEventListener('drop', e => {
   e.preventDefault();
-  $('drop').classList.remove('over');
-  if (!$('home').hidden || !steps.hidden) void open(e.dataTransfer?.files[0]);
+  over(false);
+  if ($('deck').hidden) void open([...(e.dataTransfer?.files ?? [])]);
 });
 
 async function route(): Promise<void> {
@@ -485,11 +640,14 @@ async function route(): Promise<void> {
       play(await fromLink(at.slice(2)), { shared: true });
     } catch {
       show('home');
-      complain('This recap link is incomplete. Ask for it again.', $('home').querySelector('.go') ?? $('home'));
+      complain($('home').querySelector('.go') ?? $('home'), 'This recap link is incomplete. Ask for it again.');
     }
   } else if (isStep(at)) {
     step(at);
+  } else if (at === 'check' && ready()) {
+    // The setup page, reached with the browser's Back button.
   } else {
+    if (at === 'check') history.replaceState(null, '', location.pathname);
     show('home');
     if (at === 'safe') $('safe').scrollIntoView();
   }
