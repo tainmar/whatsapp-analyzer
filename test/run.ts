@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
 import zlib from 'node:zlib';
-import { chromium, type BrowserContext, type BrowserContextOptions, type Page } from 'playwright';
+import { chromium, devices, type BrowserContext, type BrowserContextOptions, type Locator, type Page } from 'playwright';
 import { readFile, parseExport, parseRecapFile, type Chat } from '../src/read.ts';
 import { makeRecap, toLink, fromLink, checked, suggestNames, suggestTitle, years } from '../src/recap.ts';
 import { exampleChat } from '../src/example.ts';
@@ -255,36 +255,112 @@ Object.assign(tests, {
     assert.ok(big.p.length <= 30, `${big.p.length} names for 200 people`);
     checked(JSON.parse(JSON.stringify(big)));
   },
-  async 'guides people to the right export, always with a recommended choice'() {
-    const v = await visit({ viewport: { width: 320, height: 640 } });
-    const seen = async (): Promise<string> => (await v.page.locator('#steps').innerText()).replace(/\s+/g, ' ');
-    const pick = (name: string | RegExp): Promise<void> => v.page.getByRole('radio', { name }).check();
-    assert.ok(await v.page.getByRole('radio', { name: /The essentials.*Recommended/ }).isChecked());
-    let t = await seen();
-    assert.ok(/tap its name.*Export chat.*Without media Recommended.*Save to Files/.test(t), t);
-    assert.ok(!/⋮|Read this browser/.test(t), t);
-    await pick('Android');
-    t = await seen();
-    assert.ok(/⋮.*Export chat.*Without media Recommended.*Drive/.test(t), t);
-    assert.ok(!/Save to Files/.test(t));
-    assert.ok((await v.wide()) <= 0);
-    await pick(/Reactions too/);
-    assert.ok(await v.page.getByRole('radio', { name: /What Chrome already has.*Recommended/ }).isChecked());
-    t = await seen();
-    assert.ok(/could restrict your account.*Include message text on Recommended.*Read this browser.*Save file/.test(t), t);
-    assert.ok(!/Get older messages|Without media/.test(t), t);
-    assert.ok((await v.wide()) <= 0);
+  async 'guides people to an export, one full page per step, and says why we recommend the extension'() {
+    const v = await visit({ viewport: { width: 390, height: 660 } });
+    const p = v.page;
+    const current = p.locator('.step:not([hidden])');
+    const link = (name: string): Locator => p.getByRole('link', { name });
+    const seen = async (): Promise<string> => (await current.locator('.text').innerText()).replace(/\s+/g, ' ');
+    const pick = (name: string | RegExp): Promise<void> => p.getByRole('radio', { name }).check();
+    // Fully on the screen, and not behind the Back and Next buttons.
+    const inView = (l: Locator): Promise<boolean> => l.evaluate(e => {
+      const box = e.getBoundingClientRect();
+      const nav = document.querySelector('#steps nav')?.getBoundingClientRect();
+      return box.top >= 0 && box.bottom <= (nav?.height ? nav.top : innerHeight);
+    });
+    // Each page: its title, a picture, no sideways scroll, and numbers on the picture that match the numbered instructions.
+    const on = async (title: string): Promise<string> => {
+      await p.getByRole('heading', { name: title }).waitFor();
+      assert.equal(await current.count(), 1);
+      assert.ok((await v.wide()) <= 0, title);
+      const art = current.locator('.art');
+      assert.ok(await art.isVisible(), title);
+      assert.ok(((await art.getAttribute('aria-label')) ?? '').length > 30, title);
+      const said = await current.locator('ol.do li:visible').count();
+      if (said) assert.equal(await art.locator('.n:visible').count(), said, `${title}: numbers match`);
+      return seen();
+    };
+
+    assert.ok(/^WhatsApp Wrapped/.test(await p.title()));
+    assert.ok(await p.getByText('Unofficial: not made by WhatsApp').first().isVisible());
+    assert.ok(await inView(link('Make your group’s Wrapped')), 'the main button needs no scrolling');
+    await link('Make your group’s Wrapped').click();
+    let t = await on('Choose your export');
+    assert.ok(/Our Chrome extension Recommended Why: it keeps reactions.*could restrict your account/.test(t), t);
+    assert.ok(await p.getByRole('radio', { name: /Our Chrome extension/ }).isChecked());
+    const names = await p.locator('[data-step=choose] label > span > b:first-child').all();
+    assert.equal(names.length, 2);
+    for (const name of names) assert.ok(await inView(name), 'both choices are in view');
+    await p.getByText('Biggest fans').waitFor();
+    await v.press('Next');
+    t = await on('Install the extension');
+    assert.ok(/unzip.*Developer mode.*Load unpacked/.test(t), t);
+    await v.press('Next');
+    t = await on('Open your group');
+    assert.ok(/Export group.*I agree.*Search for your group/.test(t), t);
+    await v.press('Next');
+    t = await on('Save the chat');
+    assert.ok(/What Chrome already has Recommended.*as far back as WhatsApp Web allows.*From date.*Include message text.*Read this browser.*Save file/.test(t), t);
+    assert.ok(!/Click 2\. Get older/.test(t), t);
     await pick(/Older messages too/);
-    assert.ok(/Read this browser.*Get older messages from my phone.*Save file/.test(await seen()));
-    await pick(/The essentials/);
-    assert.ok(/⋮/.test(await seen()), 'it remembers the phone while the page is open');
-    await v.page.getByRole('link', { name: 'I already have my file' }).click();
-    assert.ok(await v.page.locator('#drop').evaluate(e => e.getBoundingClientRect().top < innerHeight));
+    t = await on('Save the chat');
+    assert.ok(/Click 1\. Read this browser.*Click 2\. Get older messages from my phone.*Click 4\. Save file/.test(t), t);
+    await v.press('Next');
+    await on('Add the file');
+    assert.ok(await inView(p.locator('#drop')), 'the file button needs no scrolling');
+    assert.equal(await p.getByRole('button', { name: 'Next' }).count(), 0);
+
+    // The browser's Back button, the page's own one, and a link straight to a step.
+    await p.goBack();
+    await on('Save the chat');
+    await v.press('Back');
+    await on('Open your group');
+    await p.goto(URL0 + '#save');
+    await current.getByRole('link', { name: 'WhatsApp’s own export' }).click();
+    const phones = [
+      ['iPhone', /tap its name.*Export chat/, /Without media Recommended.*Save to Files/],
+      ['Android', /⋮.*More.*Export chat/, /Without media Recommended.*Drive/],
+    ] as const;
+    for (const [phone, how, where] of phones) {
+      await on('Find Export chat');
+      await pick(phone);
+      t = await on('Find Export chat');
+      assert.ok(how.test(t), t);
+      await v.press('Next');
+      t = await on('Save it without media');
+      assert.ok(where.test(t), t);
+      await v.press('Back');
+    }
+    await v.press('Back');
+    await v.press('Back');
+    await p.goto(URL0);
+    await link('I already have my file').click();
+    await on('Add the file');
+    await v.press('Back');
+    await p.getByRole('heading', { name: 'How well do you know your group?' }).waitFor();
     assert.deepEqual(v.errors, []);
     await v.ctx.close();
-    const a = await visit({ userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/140 Mobile' });
+
+    // On a computer the page is one screen, with the picture filling the right half.
+    const d = await visit({ viewport: { width: 1280, height: 800 } }, URL0 + '#install');
+    const art = await d.page.locator('[data-step=install] .art').boundingBox();
+    const text = await d.page.locator('[data-step=install] .text').boundingBox();
+    assert.ok(art && text);
+    assert.ok(art.x >= 639 && art.height >= 799 && text.x + text.width <= 640, JSON.stringify([art, text]));
+    assert.ok(!(await d.page.getByText('You need a computer').isVisible()));
+    await d.ctx.close();
+
+    // On a phone, people are told they need a computer and can send themselves the link.
+    const a = await visit({ ...devices['Pixel 7'] }, URL0 + '#install');
+    await a.page.getByText('You need a computer').waitFor();
+    await a.page.evaluate(() => { navigator.share = d => { document.title = d?.url ?? ''; return Promise.resolve(); }; });
+    await a.press('Send the link');
+    assert.equal(await a.page.title(), URL0 + '#install');
+    await a.page.goto(URL0 + '#export');
     assert.ok(await a.page.getByRole('radio', { name: 'Android' }).isChecked());
+    await a.page.goto(URL0);
     await a.page.locator('#file').setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('nope') });
+    await a.page.getByRole('heading', { name: 'Add the file' }).waitFor();
     await a.page.getByText('does not look like').waitFor();
     assert.ok(await a.page.locator('#problem').evaluate(e => {
       const r = e.getBoundingClientRect();
@@ -394,6 +470,7 @@ Object.assign(tests, {
     const v = await visit({ viewport: { width: 320, height: 568 } });
     await v.page.locator('#file').setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('nope') });
     await v.page.getByRole('alert').filter({ hasText: 'does not look like' }).waitFor();
+    await v.page.goBack();
     await v.press('Try it with an invented group');
     await v.page.keyboard.press('ArrowRight');
     await v.page.getByRole('heading', { name: 'Who talks the most?' }).waitFor();

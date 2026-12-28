@@ -41,9 +41,10 @@ const count = (n: number): string => n.toLocaleString('en-GB');
 const many = (n: number, one: string, more = one + 's'): string => `${count(n)} ${n === 1 ? one : more}`;
 const date = (t: number): string => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const hour = (i: number): string => `${String(i).padStart(2, '0')}:00`;
-const show = (id: 'home' | 'setup' | 'deck'): void => {
-  for (const s of ['home', 'setup', 'deck'] as const) $(s).hidden = s !== id;
+const show = (id: 'home' | 'steps' | 'setup' | 'deck'): void => {
+  for (const s of ['home', 'steps', 'setup', 'deck'] as const) $(s).hidden = s !== id;
   document.body.classList.toggle('playing', id === 'deck');
+  if (id !== 'deck') window.onkeydown = null;
   scrollTo(0, 0);
 };
 
@@ -210,7 +211,6 @@ function play(recap: Recap, { shared }: { shared: boolean }): void {
     const home = h('a', { href: './' }, shared ? 'Make one for your own group' : 'Use another chat');
     home.onclick = e => {
       e.preventDefault();
-      window.onkeydown = null;
       if (location.hash) history.replaceState(null, '', location.pathname);
       show('home');
     };
@@ -218,7 +218,7 @@ function play(recap: Recap, { shared }: { shared: boolean }): void {
       const url = `${location.origin}${location.pathname}#r=${await toLink(recap)}`;
       try {
         if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-          await navigator.share({ title: `${recap.g}: the recap`, url });
+          await navigator.share({ title: `${recap.g} Wrapped`, url });
         } else {
           await navigator.clipboard.writeText(url);
           said.textContent = 'Link copied. Paste it in the group.';
@@ -364,26 +364,79 @@ function setup(chat: Chat): void {
   form.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
 }
 
-const complain = (text: string, before: HTMLElement = $('drop')): void => {
-  show('home');
+// One full page per step. The address keeps the step (#install), so the browser's Back button works and a link can open on it.
+const PATHS = {
+  reactions: ['choose', 'install', 'open', 'save', 'add'],
+  essentials: ['choose', 'export', 'media', 'add'],
+} as const;
+type Step = (typeof PATHS)[keyof typeof PATHS][number];
+const isStep = (name: string): name is Step => Object.values(PATHS).some(list => list.some(s => s === name));
+
+const steps = $<HTMLFormElement>('steps');
+const choice = (name: 'kind' | 'phone'): RadioNodeList => {
+  const group = steps.elements.namedItem(name);
+  if (!(group instanceof RadioNodeList)) throw new Error(`Missing choice ${name}`);
+  return group;
+};
+const path = (): readonly Step[] => (choice('kind').value === 'essentials' ? PATHS.essentials : PATHS.reactions);
+const here = (): number => path().findIndex(s => s === location.hash.slice(1));
+const picked = (): void => {
+  const on = new Set([...new FormData(steps).values()].filter((v): v is string => typeof v === 'string'));
+  const at = here();
+  for (const e of steps.querySelectorAll<HTMLElement>('[data-for]')) e.hidden = !on.has(e.dataset.for ?? '');
+  $('bar').ariaLabel = `Step ${at + 1} of ${path().length}`;
+  $('bar').replaceChildren(...path().map((_, i) => h('i', { className: i <= at ? 'done' : '' })));
+};
+const step = (name: Step): void => {
+  if (!path().includes(name)) choice('kind').value = PATHS.essentials.some(s => s === name) ? 'essentials' : 'reactions';
+  for (const e of steps.querySelectorAll<HTMLElement>('[data-step]')) e.hidden = e.dataset.step !== name;
+  $('problem').hidden = true;
+  $('next').hidden = name === 'add';
+  picked();
+  show('steps');
+  steps.querySelector<HTMLElement>(`[data-step=${name}] h2`)?.focus({ preventScroll: true });
+};
+const go = (name: Step | undefined): void => {
+  history.pushState({ inside: true }, '', name ? `#${name}` : location.pathname);
+  void route();
+};
+if (/Android/.test(navigator.userAgent)) choice('phone').value = 'android';
+steps.onchange = picked;
+steps.onsubmit = e => e.preventDefault();
+$('next').onclick = () => go(path()[here() + 1]);
+$('back').onclick = () => {
+  const state: unknown = history.state;
+  if (typeof state === 'object' && state !== null && 'inside' in state) history.back();
+  else go(path()[here() - 1]);
+};
+addEventListener('click', e => {
+  const link = e.target instanceof Element ? e.target.closest('a[href^="#"]') : null;
+  const to = link?.getAttribute('href')?.slice(1) ?? '';
+  if (!isStep(to)) return;
+  e.preventDefault();
+  go(to);
+});
+$('send').onclick = async () => {
+  const url = `${location.origin}${location.pathname}#install`;
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: 'WhatsApp Wrapped', url });
+    } else {
+      await navigator.clipboard.writeText(url);
+      $('sent').textContent = 'Link copied.';
+    }
+  } catch (e) {
+    if (!(e instanceof Error && e.name === 'AbortError')) $('sent').textContent = `Open ${url} on your computer.`;
+  }
+};
+
+const complain = (text: string, before: Element): void => {
   const problem = $('problem');
   before.before(problem);
   problem.textContent = text;
   problem.hidden = false;
   problem.scrollIntoView({ block: 'center' });
 };
-
-// The steps on the first screen: show only what fits the choices made.
-const steps = $<HTMLFormElement>('steps');
-const picked = (): void => {
-  const on = new Set([...new FormData(steps).values()].filter((v): v is string => typeof v === 'string'));
-  for (const e of steps.querySelectorAll<HTMLElement>('[data-for]')) e.hidden = !on.has(e.dataset.for ?? '');
-};
-const phoneControl = steps.elements.namedItem('phone');
-if (/Android/.test(navigator.userAgent) && phoneControl instanceof RadioNodeList) phoneControl.value = 'android';
-steps.onchange = picked;
-steps.onsubmit = e => e.preventDefault();
-picked();
 
 const fileInput = $<HTMLInputElement>('file');
 async function open(file: File | undefined): Promise<void> {
@@ -393,7 +446,9 @@ async function open(file: File | undefined): Promise<void> {
   try {
     setup(await readFile(file));
   } catch (e) {
-    complain(e instanceof Error && e.message ? e.message : 'This file could not be read.');
+    if (here() !== path().length - 1) history.pushState({ inside: true }, '', '#add');
+    step('add');
+    complain(e instanceof Error && e.message ? e.message : 'This file could not be read.', $('drop'));
   }
   $('drop').classList.remove('busy');
   fileInput.value = '';
@@ -420,17 +475,24 @@ addEventListener('dragleave', () => $('drop').classList.remove('over'));
 addEventListener('drop', e => {
   e.preventDefault();
   $('drop').classList.remove('over');
-  if (!$('home').hidden) void open(e.dataTransfer?.files[0]);
+  if (!$('home').hidden || !steps.hidden) void open(e.dataTransfer?.files[0]);
 });
 
-async function fromHash(): Promise<void> {
-  const packed = /^#r=([\w-]+)$/.exec(location.hash)?.[1];
-  if (!packed) return;
-  try {
-    play(await fromLink(packed), { shared: true });
-  } catch {
-    complain('This recap link is incomplete. Ask for it again.', steps);
+async function route(): Promise<void> {
+  const at = location.hash.slice(1);
+  if (at.startsWith('r=')) {
+    try {
+      play(await fromLink(at.slice(2)), { shared: true });
+    } catch {
+      show('home');
+      complain('This recap link is incomplete. Ask for it again.', $('home').querySelector('.go') ?? $('home'));
+    }
+  } else if (isStep(at)) {
+    step(at);
+  } else {
+    show('home');
+    if (at === 'safe') $('safe').scrollIntoView();
   }
 }
-addEventListener('hashchange', () => { void fromHash(); });
-void fromHash();
+addEventListener('hashchange', () => { void route(); });
+void route();

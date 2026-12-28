@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Group Recap: how well do you know your group?</title>
-<meta name="description" content="Turn a group chat export into a guessing game about your friends. The chat is read in your browser and never uploaded.">
+<title>WhatsApp Wrapped: how well do you know your group?</title>
+<meta name="description" content="An unofficial Wrapped for your WhatsApp group: a guessing game about your friends. The chat is read in your browser and never uploaded.">
 <meta name="theme-color" content="#1f0f1c">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="font.woff2" as="font" type="font/woff2" crossorigin>
@@ -15,60 +15,30 @@
 <body>
 <main>
   <section id="home">
-    <h1>How well do you know your group?</h1>
-    <p class="lead">Guess who talks the most, who never sleeps and who laughs at everything. Then see the truth. Three steps to start.</p>
-    <p class="private">Your chat is read on this device. It is never uploaded. <a href="#safe">Is this safe?</a></p>
-    <div class="quick"><a href="#add">I already have my file</a> <button id="example" class="plain" type="button">Try it with an invented group</button></div>
-    <form id="steps" class="steps" autocomplete="off">
-      <fieldset class="picks">
-        <legend>1. Choose what goes in</legend>
-        <label><input type="radio" name="kind" value="essentials" checked><span><b>The essentials</b> <em>Recommended</em><small>Who talks, when, who laughs, and everyone’s favourite emoji. Uses WhatsApp’s own export, from your phone.</small></span></label>
-        <label><input type="radio" name="kind" value="reactions"><span><b>Reactions too</b> <em class="mild">Experimental</em><small>Also who reacts and replies to whom. Needs a computer with Chrome and our extension. WhatsApp doesn’t support it and could restrict your account.</small></span></label>
-      </fieldset>
-      <fieldset data-for="essentials">
-        <legend>2. Save the export</legend>
-        <div class="chips"><label><input type="radio" name="phone" value="iphone" checked><span>iPhone</span></label><label><input type="radio" name="phone" value="android"><span>Android</span></label></div>
-        <ol>
-          <li data-for="iphone">Open the group in WhatsApp and tap its name at the top.</li>
-          <li data-for="iphone">Scroll down and tap <b>Export chat</b>.</li>
-          <li data-for="android">Open the group in WhatsApp and tap ⋮, then <b>More</b>.</li>
-          <li data-for="android">Tap <b>Export chat</b>.</li>
-          <li>Choose <b>Without media</b> <em>Recommended</em><small>Much smaller, with all the recap needs. An export with media works too.</small></li>
-          <li data-for="iphone">Tap <b>Save to Files</b>.</li>
-          <li data-for="android">Save it where you can find it again, for example in Drive.</li>
-        </ol>
-      </fieldset>
-      <fieldset class="picks" data-for="reactions" hidden>
-        <legend>2. Save the export</legend>
-        <label><input type="radio" name="reach" value="browser" checked><span><b>What Chrome already has</b> <em>Recommended</em><small>Often only the recent part of the chat. Asks nothing of your phone, so it is the safer choice.</small></span></label>
-        <label><input type="radio" name="reach" value="phone"><span><b>Older messages too</b><small>Asks your phone for the rest through WhatsApp. More complete, but riskier for your account.</small></span></label>
-        <ol>
-          <li>On a computer, install our <a href="https://github.com/tainmar/full-chat-export#use-it" rel="noopener">Chrome extension</a>.</li>
-          <li>Open WhatsApp Web, click <b>Chat recap</b>, read what it says and choose a group.</li>
-          <li>Leave <b>Include message text</b> on <em>Recommended</em><small>Laughs, questions and emojis need it. The file stays on your computer.</small></li>
-          <li>Click <b>1. Read this browser</b>.</li>
-          <li data-for="phone">Click <b>2. Get older messages from my phone</b>. Keep WhatsApp open on your phone until it finishes.</li>
-          <li>Click <b>4. Save file</b>.</li>
-        </ol>
-      </fieldset>
-    </form>
-    <div class="steps" id="add">
-      <h2>3. Add the file</h2>
-      <p>Saved it on your phone? Open this page there.</p>
-      <label class="drop" id="drop">
-        <input type="file" id="file" accept=".zip,.txt,.json,application/zip,text/plain,application/json">
-        <strong>Choose your export</strong>
-        <span>or drop it here</span>
-      </label>
+    <div class="page cover">
+      <p class="brand"><span class="icon"></span>WhatsApp Wrapped</p>
+      <h1>How well do you know your group?</h1>
+      <figure class="art" role="img" aria-label="A group chat with reactions turns into a card that asks: who talks the most?"><div class="scene">
+        <div class="msg"><b>Chloe</b> Who forgot the tent?<span class="rx">😂 5</span></div>
+        <div class="msg mine"><b>Bilal</b> Not me, I swear<span class="rx">👀 3</span></div>
+        <div class="mini tilt"><strong>Who talks the most?</strong><p><i>Ana</i> <i>Bilal</i> <i>Chloe</i> <i>Finn</i></p></div>
+      </div></figure>
+      <div class="text">
+        <p class="lead">Guess who talks the most, who never sleeps and who laughs at everything. Then see the truth.</p>
+        <p class="private">Your chat is read on this device. It is never uploaded. <a href="#safe">Is this safe?</a></p>
+        <a class="go" href="#choose">Make your group’s Wrapped</a>
+        <div class="quick"><a href="#add">I already have my file</a> <button id="example" class="plain" type="button">Try it with an invented group</button></div>
+        <p class="note">Unofficial: not made by WhatsApp, Meta or Spotify.</p>
+      </div>
     </div>
-    <p id="problem" class="problem" role="alert" hidden></p>
+    <div class="about">
     <div class="how" id="safe">
-      <h2>Is this safe?</h2>
-      <dl>
-        <dt>Check it yourself</dt><dd>With this page open, turn off Wi-Fi and mobile data, then add your export. It still works, because your chat never leaves your device. This site is only files, with no server of ours to receive anything. Railway, which hosts them, can see that a device opened the page, but not your chat. The <a href="https://github.com/tainmar/whatsapp-analyzer" rel="noopener">code is public</a>.</dd>
-        <dt>Ask your AI to check it</dt><dd>Copy this message and send it to your AI agent. It asks the agent to read our code and look for anything that stores or sends your data. An AI can miss things, so treat its answer as a second opinion.
-          <button id="copy" class="copy" type="button">Copy the message</button> <span id="copied" role="status"></span>
-          <details id="message"><summary>Read the message</summary><p id="audit">Please audit this website and Chrome extension before I use them with my private WhatsApp chats. Don't rely on what they claim: read the code.
+        <h2>Is this safe?</h2>
+        <dl>
+          <dt>Check it yourself</dt><dd>With this page open, turn off Wi-Fi and mobile data, then add your export. It still works, because your chat never leaves your device. This site is only files, with no server of ours to receive anything. Railway, which hosts them, can see that a device opened the page, but not your chat. The <a href="https://github.com/tainmar/whatsapp-analyzer" rel="noopener">code is public</a>.</dd>
+          <dt>Ask your AI to check it</dt><dd>Copy this message and send it to your AI agent. It asks the agent to read our code and look for anything that stores or sends your data. An AI can miss things, so treat its answer as a second opinion.
+            <button id="copy" class="copy" type="button">Copy the message</button> <span id="copied" role="status"></span>
+            <details id="message"><summary>Read the message</summary><p id="audit">Please audit this website and Chrome extension before I use them with my private WhatsApp chats. Don't rely on what they claim: read the code.
 
 Website: https://whatswrapped.procrastination.land
 Website code: https://github.com/tainmar/whatsapp-analyzer (folders "src" and "site")
@@ -84,17 +54,158 @@ Answer these questions:
 For each problem, give the file and line. Tell me which commit you checked, because the code can change later. Say clearly what you could not check. Finish with a verdict in plain words: safe to use, use with care, or don't use.
 
 Work only from the public code and the live website. Don't ask me for my chat, and don't put any real chat into a tool.</p></details></dd>
-        <dt>What a shared link shows</dt><dd>The group’s name, people’s names, their scores and emojis, and a few dates. Never messages. Phone numbers stay hidden unless you type them. Anyone who has the link can open it, and you can’t take it back.</dd>
-        <dt>Your friends</dt><dd>An export holds everyone’s messages. Tell the group first, and clear the name of anyone who wants to be left out.</dd>
-        <dt>The Chrome extension</dt><dd>It reads WhatsApp Web in a way WhatsApp doesn’t support. That may break its terms, and WhatsApp could restrict your account. If that worries you, use the normal export.</dd>
-        <dt>Fakes</dt><dd>We never ask for your phone number, a login code or a QR scan. A page that does is not ours.</dd>
-      </dl>
+          <dt>What a shared link shows</dt><dd>The group’s name, people’s names, their scores and emojis, and a few dates. Never messages. Phone numbers stay hidden unless you type them. Anyone who has the link can open it, and you can’t take it back.</dd>
+          <dt>Your friends</dt><dd>An export holds everyone’s messages. Tell the group first, and clear the name of anyone who wants to be left out.</dd>
+          <dt>The Chrome extension</dt><dd>It reads WhatsApp Web in a way WhatsApp doesn’t support. That may break its terms, and WhatsApp could restrict your account. If that worries you, use the normal export.</dd>
+          <dt>Fakes</dt><dd>We never ask for your phone number, a login code or a QR scan. A page that does is not ours.</dd>
+        </dl>
+      </div>
+      <footer>
+        <nav aria-label="Source code"><a href="https://github.com/tainmar/whatsapp-analyzer" rel="noopener">Website code</a> <a href="https://github.com/tainmar/full-chat-export" rel="noopener">Extension code</a></nav>
+        <p>Unofficial: not made by, or affiliated with, WhatsApp, Meta or Spotify.</p>
+      </footer>
     </div>
-    <footer>
-      <nav aria-label="Source code"><a href="https://github.com/tainmar/whatsapp-analyzer" rel="noopener">Website code</a> <a href="https://github.com/tainmar/full-chat-export" rel="noopener">Extension code</a></nav>
-      <p>Not affiliated with WhatsApp or Meta.</p>
-    </footer>
   </section>
+  <form id="steps" class="page" autocomplete="off" hidden>
+    <div class="bar" id="bar" role="img"></div>
+
+    <section class="step" data-step="choose">
+      <h2 tabindex="-1">Choose your export</h2>
+      <figure class="art" role="img" aria-label="With the extension, a message keeps its reactions and the recap shows who reacts to whom. With WhatsApp’s own export, the reactions are missing."><div class="scene">
+        <div class="msg"><b>Chloe</b> Who forgot the tent?<span class="rx" data-for="reactions">😂 Ana &nbsp;😂 Bilal &nbsp;❤️ Finn</span><span class="rx none" data-for="essentials">reactions left out</span></div>
+        <div class="down">↓</div>
+        <div class="mini" data-for="reactions"><strong>Biggest fans</strong><dl><dt>Finn → Ana</dt><dd>102</dd><dt>Bilal → Ana</dt><dd>78</dd><dt>Finn → Bilal</dt><dd>71</dd></dl></div>
+        <div class="mini" data-for="essentials"><strong>Ana talks the most</strong><dl><dt>Ana</dt><dd>420</dd><dt>Bilal</dt><dd>293</dd><dt>Chloe</dt><dd>257</dd></dl></div>
+      </div></figure>
+      <div class="text picks">
+        <label><input type="radio" name="kind" value="reactions" checked><span><b>Our Chrome extension</b> <em>Recommended</em><small><b>Why:</b> it keeps reactions and replies, which WhatsApp’s own export leaves out. That adds up to five cards, like who reacts to whom.</small><small>Needs Chrome on a computer. WhatsApp doesn’t support it and could restrict your account.</small></span></label>
+        <label><input type="radio" name="kind" value="essentials"><span><b>WhatsApp’s own export</b><small>From your phone, with nothing to install. Who talks, when, and who laughs, but no reactions.</small></span></label>
+      </div>
+    </section>
+
+    <section class="step" data-step="install">
+      <h2 tabindex="-1">Install the extension</h2>
+      <figure class="art" role="img" aria-label="Chrome’s extensions page: the address at the top, Developer mode at the top right, Load unpacked at the top left."><div class="scene">
+        <div class="file"><u class="n">1</u>full-chat-export-main.zip</div>
+        <div class="win"><header><i></i><i></i><i></i><span class="url hit"><u class="n">2</u>chrome://extensions</span></header>
+          <div class="line"><b>Extensions</b><span class="hit"><u class="n">3</u>Developer mode <span class="on"></span></span></div>
+          <div class="line"><span class="btn hit"><u class="n">4</u>Load unpacked</span></div>
+          <div class="line item"><span class="icon"></span><span><b>Group Chat Exporter</b><br>Installed</span><span class="on"></span></div>
+        </div>
+      </div></figure>
+      <div class="text">
+        <p class="phone-only">You need a computer for this step. Send yourself the link and open it there in Chrome, or use <a href="#export">WhatsApp’s own export</a> on this phone. <button id="send" class="copy" type="button">Send the link</button> <span id="sent" role="status"></span></p>
+        <ol class="do">
+          <li><a href="https://github.com/tainmar/full-chat-export/archive/refs/heads/main.zip" rel="noopener">Download the extension</a> on your computer and unzip it.</li>
+          <li>In Chrome, open a new tab and type <code>chrome://extensions</code></li>
+          <li>Turn on <b>Developer mode</b>.</li>
+          <li>Click <b>Load unpacked</b>. In the folder you unzipped, pick <b>extension</b>.</li>
+        </ol>
+        <p class="note">It’s called Group Chat Exporter. It isn’t in the Chrome Web Store yet, so Chrome needs these extra steps. You can <a href="https://github.com/tainmar/full-chat-export" rel="noopener">read its code</a> first.</p>
+      </div>
+    </section>
+
+    <section class="step" data-step="open">
+      <h2 tabindex="-1">Open your group</h2>
+      <figure class="art" role="img" aria-label="WhatsApp Web with the yellow Export group button at the bottom right. It opens a panel with an I agree button, then a list of your groups."><div class="scene">
+        <div class="win"><header><i></i><i></i><i></i><span class="url hit"><u class="n">1</u>web.whatsapp.com</span></header>
+          <div class="chat"><div class="list"><span></span><span></span><span></span><span></span><span></span></div>
+            <div class="panel"><b>Before you start</b><span class="btn hit"><u class="n">3</u>I agree</span><span class="btn hit wide"><u class="n">4</u>Lake house crew</span></div>
+            <span class="btn hit tab"><u class="n">2</u>Export group</span></div>
+        </div>
+      </div></figure>
+      <div class="text">
+        <ol class="do">
+          <li>In Chrome, open <a href="https://web.whatsapp.com" target="_blank" rel="noopener noreferrer">WhatsApp Web</a>. If it was already open, reload it. Wait for your chats.</li>
+          <li>Click <b>Export group</b>, at the bottom right.</li>
+          <li>Read what it says, then click <b>I agree</b>.</li>
+          <li>Search for your group and choose it.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="step" data-step="save">
+      <h2 tabindex="-1">Save the chat</h2>
+      <figure class="art" role="img" aria-label="The extension’s panel, with the buttons to click highlighted, and the file it saves: group-chat-export.json."><div class="scene">
+        <div class="panel big"><span class="btn wide">Lake house crew</span><span class="tick">From 01/01/2026</span><span class="tick">☑ Include message text</span>
+          <span class="btn hit wide">1. Read this browser</span>
+          <span class="btn wide off" data-for="browser">2. Get older messages from my phone</span><span class="btn hit wide" data-for="phone">2. Get older messages from my phone</span>
+          <span class="btn wide off">3. Check nothing is missing</span>
+          <span class="btn hit wide">4. Save file</span></div>
+        <div class="down">↓</div>
+        <div class="file">group-chat-export.json</div>
+      </div></figure>
+      <div class="text">
+        <fieldset class="picks">
+          <legend>How far back?</legend>
+          <label><input type="radio" name="reach" value="browser" checked><span><b>What Chrome already has</b> <em>Recommended</em><small>Often only the recent part of the chat. Asks nothing of your phone, so it is the safer choice.</small></span></label>
+          <label><input type="radio" name="reach" value="phone"><span><b>Older messages too</b><small>Asks your phone for more through WhatsApp, as far back as WhatsApp Web allows. More complete, but riskier for your account.</small></span></label>
+        </fieldset>
+        <ul class="do">
+          <li>Check the <b>From</b> date. Your Wrapped starts there.</li>
+          <li>Leave <b>Include message text</b> ticked. Laughs, questions and emojis need it.</li>
+          <li>Click <b>1. Read this browser</b>.</li>
+          <li data-for="phone">Click <b>2. Get older messages from my phone</b>. Keep WhatsApp open on your phone until it finishes.</li>
+          <li>Click <b>4. Save file</b>. It stays on your computer.</li>
+        </ul>
+        <p class="note">Something went wrong? <a href="#export">WhatsApp’s own export</a> works without the extension.</p>
+      </div>
+    </section>
+
+    <section class="step" data-step="export">
+      <h2 tabindex="-1">Find Export chat</h2>
+      <figure class="art" role="img" aria-label="Where to find Export chat in WhatsApp on your phone."><div class="scene">
+        <div class="phone" data-for="iphone"><div class="line hit"><u class="n">1</u><b>Lake house crew</b></div><div class="line dim">6 members</div><div class="line dim">Media, links and docs</div><div class="line dim">Mute</div><div class="line hit"><u class="n">2</u><b>Export chat</b></div><div class="line dim">Exit group</div></div>
+        <div class="phone" data-for="android"><div class="line"><b>Lake house crew</b><span class="hit dots"><u class="n">1</u>⋮</span></div><div class="menu"><div class="line dim">Group info</div><div class="line dim">Search</div><div class="line hit"><b>More</b></div></div><div class="menu"><div class="line dim">Clear chat</div><div class="line hit"><u class="n">2</u><b>Export chat</b></div></div></div>
+      </div></figure>
+      <div class="text">
+        <fieldset><legend>Your phone</legend><div class="chips"><label><input type="radio" name="phone" value="iphone" checked><span>iPhone</span></label><label><input type="radio" name="phone" value="android"><span>Android</span></label></div></fieldset>
+        <ol class="do">
+          <li data-for="iphone">Open the group in WhatsApp and tap its name at the top.</li>
+          <li data-for="iphone">Scroll down and tap <b>Export chat</b>.</li>
+          <li data-for="android">Open the group in WhatsApp and tap <b>⋮</b>, then <b>More</b>.</li>
+          <li data-for="android">Tap <b>Export chat</b>.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="step" data-step="media">
+      <h2 tabindex="-1">Save it without media</h2>
+      <figure class="art" role="img" aria-label="WhatsApp asks about media: choose Without media, then save the file."><div class="scene">
+        <div class="phone"><div class="line"><b>Export chat</b></div><div class="line hit"><u class="n">1</u><b>Without media</b></div><div class="line dim" data-for="iphone">With all media</div><div class="line dim" data-for="iphone">With selected media…</div><div class="line dim" data-for="android">Include media</div>
+          <div class="menu"><div class="line hit" data-for="iphone"><u class="n">2</u><b>Save to Files</b></div><div class="line hit" data-for="android"><u class="n">2</u><b>Drive</b></div><div class="line dim" data-for="iphone">Message</div><div class="line dim" data-for="android">Gmail</div></div></div>
+      </div></figure>
+      <div class="text">
+        <ol class="do">
+          <li>Choose <b>Without media</b> <em>Recommended</em> The file is much smaller and has all the recap needs. An export with media works too.</li>
+          <li data-for="iphone">Tap <b>Save to Files</b>.</li>
+          <li data-for="android">Save it where you can find it again, for example in Drive.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="step" data-step="add">
+      <h2 tabindex="-1">Add the file</h2>
+      <figure class="art" role="img" aria-label="The file goes into this page and becomes a recap. Nothing leaves your device."><div class="scene">
+        <div class="file fall">your export</div>
+        <div class="down">↓</div>
+        <div class="win"><header><i></i><i></i><i></i><span class="url">this page, on your device</span></header><div class="mini"><strong>You got 6 of 9</strong><p><i>Share with the group</i></p></div></div>
+        <div class="stay">Your chat stays here. Nothing is uploaded.</div>
+      </div></figure>
+      <div class="text">
+        <p>Pick <b>group-chat-export.json</b> from the extension, or the file from WhatsApp’s own export. If it’s on your phone, open this page there.</p>
+        <p id="problem" class="problem" role="alert" hidden></p>
+        <label class="drop" id="drop">
+          <input type="file" id="file" accept=".zip,.txt,.json,application/zip,text/plain,application/json">
+          <strong>Choose your export</strong>
+          <span>or drop it here</span>
+        </label>
+        <p class="note">Next, you check the names and pick a period. Then you play.</p>
+      </div>
+    </section>
+
+    <nav aria-label="Steps"><button id="back" type="button">Back</button><button id="next" type="button" class="next">Next</button></nav>
+  </form>
   <section id="setup" hidden></section>
   <section id="deck" hidden aria-live="polite"></section>
 </main>

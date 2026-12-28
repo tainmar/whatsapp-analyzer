@@ -1,12 +1,14 @@
-# whatsapp-analyzer
+# WhatsApp Wrapped
 
 **Use it here: https://whatswrapped.procrastination.land**
 
 A website that turns a WhatsApp group into a guessing game: who talks the most, who is up after midnight, who laughs at everything. Guess first, then see the answer, then send the group a link.
 
+Unofficial: not made by, or affiliated with, WhatsApp, Meta or Spotify.
+
 ## How it works
 
-1. Someone chooses the kind of export they want, follows the steps for it and adds the file. The page recommends one option at each choice. The file is read in their browser and never uploaded.
+1. Someone chooses an export, follows the steps for it, one full page each with a picture, and adds the file. We recommend our Chrome extension, [Group Chat Exporter](https://github.com/tainmar/full-chat-export), because WhatsApp's own export leaves out reactions and replies. The file is read in their browser and never uploaded.
 2. They check the names, which come from their phone's contacts, and pick a year or everything. Phone numbers are hidden, and anyone with one or two messages is left out until you add them, because it can be a WhatsApp notice instead of a person.
 3. They play, then share a link. Everyone else opens it on their phone, with no export needed.
 
@@ -15,7 +17,7 @@ The link itself carries the recap, after the `#`, which browsers don't send to s
 ## Files it reads
 
 - **WhatsApp's own "Export chat"**, from iPhone or Android, with or without media. No reactions.
-- **`chat-recap.json`** from [full-chat-export](https://github.com/tainmar/full-chat-export), our experimental Chrome extension. Adds reactions and who replies to whom.
+- **`group-chat-export.json`** from [full-chat-export](https://github.com/tainmar/full-chat-export), our experimental Chrome extension. Adds reactions and who replies to whom.
 
 ## Is it safe?
 

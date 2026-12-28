@@ -1,5 +1,5 @@
 // Turns a file into one simple shape. Two kinds of file are understood:
-// WhatsApp's own "Export chat" (ZIP or TXT) and chat-recap.json from the full-chat-export extension.
+// WhatsApp's own "Export chat" (ZIP or TXT) and group-chat-export.json from the full-chat-export extension.
 //
 // Result: { title, hasReactions, people: [name], messages: [{ t, by, kind, text, secs?, rx?: [[by, emoji]], re?: by }] }
 // kind: text | image | video | audio | sticker | gif | file | poll | place | contact | deleted
