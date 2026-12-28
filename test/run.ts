@@ -74,7 +74,7 @@ const tests: Record<string, () => void | Promise<void>> = {
     assert.equal(c.messages.length, 5);
     await assert.rejects(readFile(new File([zip([['a.jpg', 'x']])], 'a.zip')), /no chat in this ZIP/);
     await assert.rejects(readFile(new File(['hello'], 'a.txt')), /does not look like/);
-    await assert.rejects(readFile(new File(['{"a":1}'], 'a.json')), /not from the full-chat-export/);
+    await assert.rejects(readFile(new File(['{"a":1}'], 'a.json')), /not from the Group Chat Exporter/);
   },
   'reads the extension’s file, with reactions'() {
     const c = parseRecapFile({
@@ -447,11 +447,11 @@ Object.assign(tests, {
   async 'links to the code and copies a message for an AI audit'() {
     const v = await visit();
     const foot = v.page.locator('footer a');
-    assert.deepEqual(await foot.evaluateAll(l => l.map(a => (a as HTMLAnchorElement).href)), ['https://github.com/tainmar/whatsapp-analyzer', 'https://github.com/tainmar/full-chat-export']);
+    assert.deepEqual(await foot.evaluateAll(l => l.map(a => (a as HTMLAnchorElement).href)), ['https://github.com/tainmar/whatsapp-wrapped', 'https://github.com/tainmar/group-chat-exporter']);
     await v.press('Copy the message');
     await v.page.getByText('Copied. Paste it to your AI agent.').waitFor();
     const said = await v.page.evaluate(() => navigator.clipboard.readText());
-    for (const part of ['https://whatswrapped.procrastination.land\n', 'tainmar/whatsapp-analyzer', 'tainmar/full-chat-export', "connect-src 'none'", "Don't ask me for my chat"]) {
+    for (const part of ['https://whatswrapped.procrastination.land\n', 'tainmar/whatsapp-wrapped', 'tainmar/group-chat-exporter', "connect-src 'none'", "Don't ask me for my chat"]) {
       assert.ok(said.includes(part), part);
     }
     await v.page.getByText('Read the message').click();
