@@ -1,5 +1,5 @@
 // Turns a file into one simple shape. Two kinds of file are understood:
-// WhatsApp's own "Export chat" (ZIP or TXT) and group-chat-export.json from the full-chat-export extension.
+// WhatsApp's own "Export chat" (ZIP or TXT) and group-chat-export.json from the Group Chat Exporter extension.
 //
 // Result: { title, hasReactions, people: [name], messages: [{ t, by, kind, text, secs?, rx?: [[by, emoji]], re?: by }] }
 // kind: text | image | video | audio | sticker | gif | file | poll | place | contact | deleted
@@ -238,7 +238,7 @@ function isExtensionRecapFile(data: unknown): data is ExtensionRecapFile {
 }
 
 export function parseRecapFile(data: unknown): Chat {
-  if (!isExtensionRecapFile(data)) throw new Error('This file is not from the full-chat-export extension.');
+  if (!isExtensionRecapFile(data)) throw new Error('This file is not from the Group Chat Exporter extension.');
   const index = new Map<string, number>(data.people.map((p, i) => [p.id, i]));
   const messages: ChatMessage[] = [];
   for (const m of data.messages) {

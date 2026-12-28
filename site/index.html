@@ -35,14 +35,14 @@
     <div class="how" id="safe">
         <h2>Is this safe?</h2>
         <dl>
-          <dt>Check it yourself</dt><dd>With this page open, turn off Wi-Fi and mobile data, then add your export. It still works, because your chat never leaves your device. This site is only files, with no server of ours to receive anything. Railway, which hosts them, can see that a device opened the page, but not your chat. The <a href="https://github.com/tainmar/whatsapp-analyzer" rel="noopener">code is public</a>.</dd>
+          <dt>Check it yourself</dt><dd>With this page open, turn off Wi-Fi and mobile data, then add your export. It still works, because your chat never leaves your device. This site is only files, with no server of ours to receive anything. Railway, which hosts them, can see that a device opened the page, but not your chat. The <a href="https://github.com/tainmar/whatsapp-wrapped" rel="noopener">code is public</a>.</dd>
           <dt>Ask your AI to check it</dt><dd>Copy this message and send it to your AI agent. It asks the agent to read our code and look for anything that stores or sends your data. An AI can miss things, so treat its answer as a second opinion.
             <button id="copy" class="copy" type="button">Copy the message</button> <span id="copied" role="status"></span>
             <details id="message"><summary>Read the message</summary><p id="audit">Please audit this website and Chrome extension before I use them with my private WhatsApp chats. Don't rely on what they claim: read the code.
 
 Website: https://whatswrapped.procrastination.land
-Website code: https://github.com/tainmar/whatsapp-analyzer (folders "src" and "site")
-Extension code: https://github.com/tainmar/full-chat-export (folder "extension")
+Website code: https://github.com/tainmar/whatsapp-wrapped (folders "src" and "site")
+Extension code: https://github.com/tainmar/group-chat-exporter (folder "extension")
 
 Answer these questions:
 1. Can my chat, people's names or the results leave my device, be stored, or be used for anything else? Look at network requests, outside scripts, images, forms, page navigation, service workers, cookies and browser storage.
@@ -61,7 +61,7 @@ Work only from the public code and the live website. Don't ask me for my chat, a
         </dl>
       </div>
       <footer>
-        <nav aria-label="Source code"><a href="https://github.com/tainmar/whatsapp-analyzer" rel="noopener">Website code</a> <a href="https://github.com/tainmar/full-chat-export" rel="noopener">Extension code</a></nav>
+        <nav aria-label="Source code"><a href="https://github.com/tainmar/whatsapp-wrapped" rel="noopener">Website code</a> <a href="https://github.com/tainmar/group-chat-exporter" rel="noopener">Extension code</a></nav>
         <p>Unofficial: not made by, or affiliated with, WhatsApp, Meta or Spotify.</p>
       </footer>
     </div>
@@ -86,7 +86,7 @@ Work only from the public code and the live website. Don't ask me for my chat, a
     <section class="step" data-step="install">
       <h2 tabindex="-1">Install the extension</h2>
       <figure class="art" role="img" aria-label="Chrome’s extensions page: the address at the top, Developer mode at the top right, Load unpacked at the top left."><div class="scene">
-        <div class="file"><u class="n">1</u>full-chat-export-main.zip</div>
+        <div class="file"><u class="n">1</u>group-chat-exporter-main.zip</div>
         <div class="win"><header><i></i><i></i><i></i><span class="url hit"><u class="n">2</u>chrome://extensions</span></header>
           <div class="line"><b>Extensions</b><span class="hit"><u class="n">3</u>Developer mode <span class="on"></span></span></div>
           <div class="line"><span class="btn hit"><u class="n">4</u>Load unpacked</span></div>
@@ -96,12 +96,12 @@ Work only from the public code and the live website. Don't ask me for my chat, a
       <div class="text">
         <p class="phone-only">You need a computer for this step. Send yourself the link and open it there in Chrome, or use <a href="#export">WhatsApp’s own export</a> on this phone. <button id="send" class="copy" type="button">Send the link</button> <span id="sent" role="status"></span></p>
         <ol class="do">
-          <li><a href="https://github.com/tainmar/full-chat-export/archive/refs/heads/main.zip" rel="noopener">Download the extension</a> on your computer and unzip it.</li>
+          <li><a href="https://github.com/tainmar/group-chat-exporter/archive/refs/heads/main.zip" rel="noopener">Download the extension</a> on your computer and unzip it.</li>
           <li>In Chrome, open a new tab and type <code>chrome://extensions</code></li>
           <li>Turn on <b>Developer mode</b>.</li>
           <li>Click <b>Load unpacked</b>. In the folder you unzipped, pick <b>extension</b>.</li>
         </ol>
-        <p class="note">It’s called Group Chat Exporter. It isn’t in the Chrome Web Store yet, so Chrome needs these extra steps. You can <a href="https://github.com/tainmar/full-chat-export" rel="noopener">read its code</a> first.</p>
+        <p class="note">It’s called Group Chat Exporter. It isn’t in the Chrome Web Store yet, so Chrome needs these extra steps. You can <a href="https://github.com/tainmar/group-chat-exporter" rel="noopener">read its code</a> first.</p>
       </div>
     </section>
 
