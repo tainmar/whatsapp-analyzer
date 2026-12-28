@@ -395,7 +395,7 @@ Object.assign(tests, {
     await p.getByText('Biggest fans').waitFor();
     await v.press('Next');
     t = await on('Install the extension');
-    assert.ok(/unzip.*Developer mode.*Load unpacked/.test(t), t);
+    assert.ok(/unzip.*Developer mode.*Load unpacked and pick the folder you just unzipped.*can’t load the manifest\?/.test(t), t);
     await v.press('Next');
     t = await on('Open your group');
     assert.ok(/Export group.*I agree.*Search for your group/.test(t), t);
