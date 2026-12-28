@@ -18,9 +18,11 @@ const many = (n, one, more = one + 's') => `${count(n)} ${n === 1 ? one : more}`
 const date = (t) => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const hour = (i) => `${String(i).padStart(2, '0')}:00`;
 const show = (id) => {
-    for (const s of ['home', 'setup', 'deck'])
+    for (const s of ['home', 'steps', 'setup', 'deck'])
         $(s).hidden = s !== id;
     document.body.classList.toggle('playing', id === 'deck');
+    if (id !== 'deck')
+        window.onkeydown = null;
     scrollTo(0, 0);
 };
 const COLOURS = ['#ffdc3c', '#ff9478', '#8fe3bf', '#a9ceff', '#ffb8dc'];
@@ -164,7 +166,6 @@ function play(recap, { shared }) {
         const home = h('a', { href: './' }, shared ? 'Make one for your own group' : 'Use another chat');
         home.onclick = e => {
             e.preventDefault();
-            window.onkeydown = null;
             if (location.hash)
                 history.replaceState(null, '', location.pathname);
             show('home');
@@ -173,7 +174,7 @@ function play(recap, { shared }) {
             const url = `${location.origin}${location.pathname}#r=${await toLink(recap)}`;
             try {
                 if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-                    await navigator.share({ title: `${recap.g}: the recap`, url });
+                    await navigator.share({ title: `${recap.g} Wrapped`, url });
                 }
                 else {
                     await navigator.clipboard.writeText(url);
@@ -283,27 +284,87 @@ function setup(chat) {
     show('setup');
     form.querySelector('h1')?.focus({ preventScroll: true });
 }
-const complain = (text, before = $('drop')) => {
-    show('home');
+// One full page per step. The address keeps the step (#install), so the browser's Back button works and a link can open on it.
+const PATHS = {
+    reactions: ['choose', 'install', 'open', 'save', 'add'],
+    essentials: ['choose', 'export', 'media', 'add'],
+};
+const isStep = (name) => Object.values(PATHS).some(list => list.some(s => s === name));
+const steps = $('steps');
+const choice = (name) => {
+    const group = steps.elements.namedItem(name);
+    if (!(group instanceof RadioNodeList))
+        throw new Error(`Missing choice ${name}`);
+    return group;
+};
+const path = () => (choice('kind').value === 'essentials' ? PATHS.essentials : PATHS.reactions);
+const here = () => path().findIndex(s => s === location.hash.slice(1));
+const picked = () => {
+    const on = new Set([...new FormData(steps).values()].filter((v) => typeof v === 'string'));
+    const at = here();
+    for (const e of steps.querySelectorAll('[data-for]'))
+        e.hidden = !on.has(e.dataset.for ?? '');
+    $('bar').ariaLabel = `Step ${at + 1} of ${path().length}`;
+    $('bar').replaceChildren(...path().map((_, i) => h('i', { className: i <= at ? 'done' : '' })));
+};
+const step = (name) => {
+    if (!path().includes(name))
+        choice('kind').value = PATHS.essentials.some(s => s === name) ? 'essentials' : 'reactions';
+    for (const e of steps.querySelectorAll('[data-step]'))
+        e.hidden = e.dataset.step !== name;
+    $('problem').hidden = true;
+    $('next').hidden = name === 'add';
+    picked();
+    show('steps');
+    steps.querySelector(`[data-step=${name}] h2`)?.focus({ preventScroll: true });
+};
+const go = (name) => {
+    history.pushState({ inside: true }, '', name ? `#${name}` : location.pathname);
+    void route();
+};
+if (/Android/.test(navigator.userAgent))
+    choice('phone').value = 'android';
+steps.onchange = picked;
+steps.onsubmit = e => e.preventDefault();
+$('next').onclick = () => go(path()[here() + 1]);
+$('back').onclick = () => {
+    const state = history.state;
+    if (typeof state === 'object' && state !== null && 'inside' in state)
+        history.back();
+    else
+        go(path()[here() - 1]);
+};
+addEventListener('click', e => {
+    const link = e.target instanceof Element ? e.target.closest('a[href^="#"]') : null;
+    const to = link?.getAttribute('href')?.slice(1) ?? '';
+    if (!isStep(to))
+        return;
+    e.preventDefault();
+    go(to);
+});
+$('send').onclick = async () => {
+    const url = `${location.origin}${location.pathname}#install`;
+    try {
+        if (navigator.share) {
+            await navigator.share({ title: 'WhatsApp Wrapped', url });
+        }
+        else {
+            await navigator.clipboard.writeText(url);
+            $('sent').textContent = 'Link copied.';
+        }
+    }
+    catch (e) {
+        if (!(e instanceof Error && e.name === 'AbortError'))
+            $('sent').textContent = `Open ${url} on your computer.`;
+    }
+};
+const complain = (text, before) => {
     const problem = $('problem');
     before.before(problem);
     problem.textContent = text;
     problem.hidden = false;
     problem.scrollIntoView({ block: 'center' });
 };
-// The steps on the first screen: show only what fits the choices made.
-const steps = $('steps');
-const picked = () => {
-    const on = new Set([...new FormData(steps).values()].filter((v) => typeof v === 'string'));
-    for (const e of steps.querySelectorAll('[data-for]'))
-        e.hidden = !on.has(e.dataset.for ?? '');
-};
-const phoneControl = steps.elements.namedItem('phone');
-if (/Android/.test(navigator.userAgent) && phoneControl instanceof RadioNodeList)
-    phoneControl.value = 'android';
-steps.onchange = picked;
-steps.onsubmit = e => e.preventDefault();
-picked();
 const fileInput = $('file');
 async function open(file) {
     if (!file)
@@ -314,7 +375,10 @@ async function open(file) {
         setup(await readFile(file));
     }
     catch (e) {
-        complain(e instanceof Error && e.message ? e.message : 'This file could not be read.');
+        if (here() !== path().length - 1)
+            history.pushState({ inside: true }, '', '#add');
+        step('add');
+        complain(e instanceof Error && e.message ? e.message : 'This file could not be read.', $('drop'));
     }
     $('drop').classList.remove('busy');
     fileInput.value = '';
@@ -343,19 +407,28 @@ addEventListener('dragleave', () => $('drop').classList.remove('over'));
 addEventListener('drop', e => {
     e.preventDefault();
     $('drop').classList.remove('over');
-    if (!$('home').hidden)
+    if (!$('home').hidden || !steps.hidden)
         void open(e.dataTransfer?.files[0]);
 });
-async function fromHash() {
-    const packed = /^#r=([\w-]+)$/.exec(location.hash)?.[1];
-    if (!packed)
-        return;
-    try {
-        play(await fromLink(packed), { shared: true });
+async function route() {
+    const at = location.hash.slice(1);
+    if (at.startsWith('r=')) {
+        try {
+            play(await fromLink(at.slice(2)), { shared: true });
+        }
+        catch {
+            show('home');
+            complain('This recap link is incomplete. Ask for it again.', $('home').querySelector('.go') ?? $('home'));
+        }
     }
-    catch {
-        complain('This recap link is incomplete. Ask for it again.', steps);
+    else if (isStep(at)) {
+        step(at);
+    }
+    else {
+        show('home');
+        if (at === 'safe')
+            $('safe').scrollIntoView();
     }
 }
-addEventListener('hashchange', () => { void fromHash(); });
-void fromHash();
+addEventListener('hashchange', () => { void route(); });
+void route();
