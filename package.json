@@ -1,6 +1,14 @@
 {
   "private": true,
   "type": "module",
-  "scripts": { "test": "node test/run.js" },
-  "devDependencies": { "playwright": "1.63.0" }
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "test": "npm run build && node test/run.ts"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "playwright": "1.63.0",
+    "typescript": "7.1.2"
+  }
 }

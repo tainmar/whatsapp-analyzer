@@ -43,19 +43,20 @@ Found a problem? Open an issue, but never attach a real chat.
 
 | | |
 |---|---|
-| `site/read.js` | Reads the export |
-| `site/recap.js` | Works out the scores, makes and checks links |
-| `site/app.js` | The screens |
-| `site/example.js` | The invented group |
+| `src/read.ts` | Reads the export |
+| `src/recap.ts` | Works out the scores, makes and checks links |
+| `src/app.ts` | The screens |
+| `src/example.ts` | The invented group |
+| `site/*.js` | Plain JavaScript compiled from `src/` by `npm run build`, kept in the repo so the live files can be checked directly |
 | `site/_headers` | Security rules the host sends with every file |
 
 ## Publish
 
-Railway serves the `site` folder as a static website, with nothing to build and nothing running. Every change on `main` goes live by itself.
+Railway serves the `site` folder as a static website, with nothing to build and nothing running. Run `npm run build` after changing `src/` and commit the updated `site/*.js` files. Every change on `main` goes live by itself.
 
 ## Test and run
 
-GitHub runs the tests when a pull request is marked as ready, and again on each change to it. To run them yourself: `npm ci`, `npx playwright install chromium`, then `npm test`.
+GitHub checks types, confirms `site/` matches `src/`, and runs the tests when a pull request is marked as ready, and again on each change to it. To run them yourself: `npm ci`, `npx playwright install chromium`, then `npm run typecheck` and `npm test`.
 
 `python3 -m http.server -d site` shows the page on your computer.
 

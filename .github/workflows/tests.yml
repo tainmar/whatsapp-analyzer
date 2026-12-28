@@ -19,5 +19,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: git diff --exit-code site/ && test -z "$(git ls-files --others --exclude-standard site/)"
       - run: npx playwright install --with-deps chromium
       - run: npm test
