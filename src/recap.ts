@@ -68,6 +68,7 @@ export interface Recap {
   loved?: RankEntry[];
   fans?: PairEntry[];
   answers?: PairEntry[];
+  known?: [from: number, to: number];      // reactions and replies are only known for this part of the period
   titles: TitleEntry[];
 }
 
@@ -101,11 +102,13 @@ interface RawRecap {
   loved: RankEntry[] | undefined;
   fans: PairEntry[] | undefined;
   answers: PairEntry[] | undefined;
+  known: [from: number, to: number] | undefined;
   titles: TitleEntry[];
 }
 
 interface PersonStats {
   n: number;
+  known: number;
   night: number;
   early: number;
   weekend: number;
@@ -144,7 +147,10 @@ export function suggestNames(chat: Chat): string[] {
   for (const i of order) {
     if ((per[i] ?? 0) >= 3) {
       const person = chat.people[i] ?? '';
-      names[i] = NUMBER.test(person) ? `Unknown ${++unknown}` : person.slice(0, 60);
+      if (NUMBER.test(person)) {
+        do unknown++; while (chat.people.includes(`Unknown ${unknown}`));
+        names[i] = `Unknown ${unknown}`;
+      } else names[i] = person.slice(0, 60);
     }
   }
   return names;
@@ -168,7 +174,7 @@ export function makeRecap(chat: Chat, names: readonly string[], year: number | n
   if (!firstMsg || !lastMsg || !p.length) return null;
 
   const S: PersonStats[] = p.map(() => ({
-    n: 0, night: 0, early: 0, weekend: 0, words: 0, written: 0, start: 0, emoji: 0, ask: 0,
+    n: 0, known: 0, night: 0, early: 0, weekend: 0, words: 0, written: 0, start: 0, emoji: 0, ask: 0,
     photos: 0, voice: 0, secs: 0, links: 0, gone: 0, laugh: 0, caps: 0, given: 0, got: 0, mine: new Map<string, number>(),
   }));
   const hours: number[] = Array<number>(24).fill(0);
@@ -178,6 +184,7 @@ export function makeRecap(chat: Chat, names: readonly string[], year: number | n
   const fans = new Map<number, number>();
   const answers = new Map<number, number>();
   const add = <K>(map: Map<K, number>, k: K, n = 1): void => { map.set(k, (map.get(k) || 0) + n); };
+  let known: [from: number, to: number] | null = null;
   let last: number | null = null;
   let silence: [from: number, gap: number, breaker: number] | null = null;
 
@@ -189,6 +196,7 @@ export function makeRecap(chat: Chat, names: readonly string[], year: number | n
     const d = new Date(m.t * 1000);
     const h = d.getHours();
     s.n++;
+    if (chat.source !== 'both' || m.known) { s.known++; known = [known?.[0] ?? m.t, m.t]; }
     hours[h] = (hours[h] ?? 0) + 1;
     add(days, new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 1000);
     if (h < 5) s.night++; else if (h < 8) s.early++;
@@ -236,6 +244,9 @@ export function makeRecap(chat: Chat, names: readonly string[], year: number | n
   const total = list.length;
   const enough = Math.max(20, total * 0.005);
   const regular = S.map(s => s.n >= enough);
+  // Reactions received are counted per message whose reactions are known, so a file that has them for a few months stays fair.
+  const enoughKnown = Math.max(20, S.reduce((n, s) => n + s.known, 0) * 0.005);
+  const received = (s: PersonStats): number => (s.known >= enoughKnown ? (100 * s.got) / s.known : 0);
   const top = <K>(map: Map<K, number>, n: number): [K, number][] =>
     [...map].sort((a, b) => b[1] - a[1]).slice(0, n);
   // A ranking is kept only if it says something: at least three people and a leader with real evidence.
@@ -285,7 +296,7 @@ export function makeRecap(chat: Chat, names: readonly string[], year: number | n
     laugh: [per100('laugh'), s => s.laugh],
     caps: [per100('caps'), s => s.caps],
     cheer: [s => s.given, s => s.given],
-    loved: [per100('got'), s => s.got],
+    loved: [received, s => s.got],
   };
   const claims: [ratio: number, person: number, title: AwardedTitle][] = [];
   for (const [title, [score, evidence]] of Object.entries(measures) as [AwardedTitle, readonly [(s: PersonStats) => number, (s: PersonStats) => number]][]) {
@@ -333,9 +344,10 @@ export function makeRecap(chat: Chat, names: readonly string[], year: number | n
     mine: signature.length >= 3 ? signature : undefined,
     rx: topRx.length >= 3 ? topRx : undefined,
     given: rank(s => s.given, s => s.given),
-    loved: rank(per100('got'), s => s.got),
+    loved: rank(received, s => s.got),
     fans: pairs(fans),
     answers: pairs(answers),
+    known: known && (known[0] - firstMsg.t > 24 * HOUR || lastMsg.t - known[1] > 24 * HOUR) ? known : undefined,
     titles: order.filter(i => (S[i]?.n ?? 0) > 0).slice(0, 24).map((i): TitleEntry => [i, titles.get(i) || 'few']),
   });
 }
@@ -373,6 +385,7 @@ function onlyShown(recap: RawRecap): Recap {
   out.titles = recap.titles.map(([i, t]): TitleEntry => [at(i), t]);
   if (recap.fans) out.fans = recap.fans.map(([i, j, n]): PairEntry => [at(i), at(j), n]);
   if (recap.answers) out.answers = recap.answers.map(([i, j, n]): PairEntry => [at(i), at(j), n]);
+  if (recap.known && (out.rx || out.given || out.loved || out.fans || out.answers)) out.known = recap.known;
   out.p = shown.map(i => recap.p[i] ?? '');
   return out;
 }
@@ -428,6 +441,11 @@ export function checked(raw: unknown): Recap {
 
   if (Object.hasOwn(r, 'n')) { const val = r.n; if (!num(val)) fail(); out.n = val; }
   if (Object.hasOwn(r, 'active')) { const val = r.active; if (!num(val)) fail(); out.active = val; }
+  if (Object.hasOwn(r, 'known')) {
+    const k = r.known;
+    if (!Array.isArray(k) || k.length !== 2 || !num(k[0]) || !num(k[1])) fail();
+    out.known = [k[0], k[1]];
+  }
   if (Object.hasOwn(r, 'y')) { const val = r.y; if (!num(val)) fail(); out.y = val; }
   if (Object.hasOwn(r, 'busiest')) {
     const b = r.busiest;
